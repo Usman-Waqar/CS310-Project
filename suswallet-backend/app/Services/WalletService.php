@@ -405,6 +405,8 @@ class WalletService
                 );
             }
 
+            
+            /** @var Wallet $serviceWallet */
             $serviceWallet = Wallet::where('id', $lastTap->source_wallet_id)
                 ->with('vendor')
                 ->lockForUpdate()
