@@ -43,14 +43,20 @@ class Transaction extends Model
     public const STATUS_COMPLETED = TransactionStatus::Completed->value;
 
     /**
-     * @return array{vendor_code: string, subtitle: string}
+     * @return array{vendor_code: string, subtitle: string, payment_card_id?: string}
      */
-    public static function depositMetadata(): array
+    public static function depositMetadata(?PaymentCard $card = null): array
     {
-        return [
+        $metadata = [
             'vendor_code' => WalletFilter::Main->value,
-            'subtitle' => 'Simulated top-up',
+            'subtitle' => $card !== null ? $card->maskedLabel() : 'Simulated top-up',
         ];
+
+        if ($card !== null) {
+            $metadata['payment_card_id'] = $card->id;
+        }
+
+        return $metadata;
     }
 
     /**
@@ -162,6 +168,7 @@ class Transaction extends Model
         ?string $expectedDestinationWalletId = null,
         ?string $expectedVendorCode = null,
         ?string $expectedDescription = null,
+        ?string $expectedPaymentCardId = null,
     ): bool {
         $expectedTypeValue = $expectedType instanceof TransactionType ? $expectedType->value : $expectedType;
         $actualTypeValue = $this->type instanceof TransactionType ? $this->type->value : (string) $this->type;
@@ -181,6 +188,21 @@ class Transaction extends Model
                 : ($metadata['vendor_code'] ?? null);
 
             return $actualVendor === $expectedVendorCode;
+        }
+
+        if ($expectedTypeValue === self::TYPE_DEPOSIT) {
+            $metadata = $this->metadata ?? [];
+            $rawActualCardId = $metadata['payment_card_id'] ?? null;
+            $actualCardId = is_string($rawActualCardId) && trim($rawActualCardId) !== ''
+                ? strtolower(trim($rawActualCardId))
+                : null;
+            $normalizedExpectedCardId = $expectedPaymentCardId !== null && trim($expectedPaymentCardId) !== ''
+                ? strtolower(trim($expectedPaymentCardId))
+                : null;
+
+            if ($actualCardId !== $normalizedExpectedCardId) {
+                return false;
+            }
         }
 
         return $this->source_wallet_id === $expectedSourceWalletId

@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CardBrand;
+use App\Models\PaymentCard;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Vendor;
@@ -11,14 +13,23 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(WalletService $walletService): void
     {
+        $rawPassword = trim((string) config('suswallet.seed_demo_password', ''));
+
+        if ($rawPassword === '') {
+            throw new RuntimeException(
+                'SEED_DEMO_PASSWORD must be set in suswallet-backend/.env before running DatabaseSeeder.'
+            );
+        }
+
         Vendor::seedDefaults();
 
-        $defaultPassword = Hash::make('password123');
+        $defaultPassword = Hash::make($rawPassword);
 
         $students = [
             [
@@ -64,14 +75,65 @@ class DatabaseSeeder extends Seeder
                 $walletService->provisionUserWallets($user);
             }
 
-            if ($user->email === 'student@sabanciuniv.edu' && $user->transactions()->count() === 0) {
-                $this->seedDemoTransactions($walletService, $user);
+            if ($user->email === 'student@sabanciuniv.edu') {
+                $cards = $this->ensureDemoPaymentCards($user);
+
+                if ($user->transactions()->count() === 0) {
+                    $this->seedDemoTransactions(
+                        $walletService,
+                        $user,
+                        $cards['default']->id,
+                        $cards['secondary']->id,
+                    );
+                }
             }
         }
     }
 
-    private function seedDemoTransactions(WalletService $walletService, User $user): void
+    /**
+     * @return array{default: PaymentCard, secondary: PaymentCard}
+     */
+    private function ensureDemoPaymentCards(User $user): array
     {
+        if ($user->paymentCards()->count() === 0) {
+            $defaultCard = $user->paymentCards()->create([
+                'nickname' => 'Campus Debit',
+                'brand' => CardBrand::Visa,
+                'last_four' => '4242',
+                'expiry' => '08/28',
+                'is_default' => true,
+            ]);
+
+            $secondaryCard = $user->paymentCards()->create([
+                'nickname' => 'Savings Card',
+                'brand' => CardBrand::Mastercard,
+                'last_four' => '8814',
+                'expiry' => '11/27',
+                'is_default' => false,
+            ]);
+
+            return ['default' => $defaultCard, 'secondary' => $secondaryCard];
+        }
+
+        $existingCards = $user->paymentCards()
+            ->orderByDesc('is_default')
+            ->orderBy('created_at')
+            ->get();
+
+        /** @var PaymentCard $defaultCard */
+        $defaultCard = $existingCards->first();
+        /** @var PaymentCard $secondaryCard */
+        $secondaryCard = $existingCards->get(1) ?? $defaultCard;
+
+        return ['default' => $defaultCard, 'secondary' => $secondaryCard];
+    }
+
+    private function seedDemoTransactions(
+        WalletService $walletService,
+        User $user,
+        string $defaultCardId,
+        string $secondaryCardId
+    ): void {
         $now = now();
         $monthStart = $now->copy()->startOfMonth();
         $dayStart = $now->copy()->startOfDay();
@@ -110,8 +172,8 @@ class DatabaseSeeder extends Seeder
             }
         };
 
-        $at($timestamps[0], fn () => $walletService->deposit($user, '1241.00', 'seed-deposit-1-'.Str::uuid()));
-        $at($timestamps[1], fn () => $walletService->deposit($user, '500.00', 'seed-deposit-2-'.Str::uuid()));
+        $at($timestamps[0], fn () => $walletService->deposit($user, '1241.00', 'seed-deposit-1-'.Str::uuid(), $defaultCardId));
+        $at($timestamps[1], fn () => $walletService->deposit($user, '500.00', 'seed-deposit-2-'.Str::uuid(), $secondaryCardId));
         $at($timestamps[2], fn () => $walletService->allocate($user, 'SHUTTLE', null, '107.00', 'seed-alloc-shuttle-'.Str::uuid()));
         $at($timestamps[3], fn () => $walletService->allocate($user, 'CAFETERIA', null, '336.00', 'seed-alloc-cafeteria-'.Str::uuid()));
         $at($timestamps[4], fn () => $walletService->allocate($user, 'PRINTING', null, '48.00', 'seed-alloc-printing-'.Str::uuid()));

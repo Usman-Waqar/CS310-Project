@@ -1,58 +1,85 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SUSWallet Backend (Laravel 13 API)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API for the **SUSWallet** mobile application (`../suswallet-mobile/`), built with **Laravel 13**, **Laravel Sanctum 4**, **SQLite** (zero-setup default for local development and TA grading; PostgreSQL optional), atomic `DB::transaction()` services, and `bcmath` Turkish Lira (`TRY`) arithmetic.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requirements
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **PHP 8.3+** with `bcmath` and `pdo_sqlite` extensions enabled (`pdo_pgsql` optional for PostgreSQL)
+- **Composer**
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Quickstart (Zero-Setup SQLite + `php artisan serve`)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Run all commands inside `suswallet-backend/`:
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. Install PHP dependencies and copy `.env.example` (already configured for `DB_CONNECTION=sqlite`):
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+   ```powershell
+   composer install
+   copy .env.example .env          # macOS/Linux: cp .env.example .env
+   ```
 
-## Agentic Development
+2. **Set `SEED_DEMO_PASSWORD` before seeding:** Open `.env` and set `SEED_DEMO_PASSWORD` to the demo student password provided in `CS310_GroupX_Step3.pdf` (demo credentials are intentionally omitted from this repository).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+3. Create the SQLite database file if it does not already exist:
 
-```bash
-composer require laravel/boost --dev
+   ```powershell
+   if (-not (Test-Path database/database.sqlite)) { New-Item -ItemType File -Path database/database.sqlite }
+   ```
+   *(macOS/Linux: `touch database/database.sqlite`)*
 
-php artisan boost:install
+4. Generate the app key, link public avatar storage, migrate/seed, and start the local server:
+
+   ```powershell
+   php artisan key:generate
+   php artisan storage:link
+   php artisan migrate:fresh --seed
+   php artisan serve
+   ```
+
+- **Android Emulator:** Connects automatically to `http://10.0.2.2:8000/api/v1`.
+- **iOS Simulator / Desktop:** Connects automatically to `http://127.0.0.1:8000/api/v1`.
+- **Physical Device on Wi-Fi:** Run `php artisan serve --host=0.0.0.0 --port=8000` and launch Flutter with `--dart-define=API_BASE_URL=http://<YOUR_PC_LAN_IP>:8000/api/v1`.
+
+### Optional PostgreSQL Setup
+
+To use a local PostgreSQL database (`suswallet_db`) instead of SQLite, comment out `DB_CONNECTION=sqlite` in `.env`, uncomment the `DB_CONNECTION=pgsql` block, supply your local Postgres credentials, and run `php artisan migrate:fresh --seed`.
+
+---
+
+## API Endpoint Summary (`/api/v1`)
+
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Public (`throttle:10,1`) | Sign in with `@sabanciuniv.edu` and issue Sanctum bearer token |
+| `POST` | `/api/v1/auth/forgot-password` | Public (`throttle:10,1`) | Reset password using matching email + Student ID |
+| `GET` | `/api/v1/auth/me` | `auth:sanctum` | Fetch authenticated student profile |
+| `POST` | `/api/v1/auth/logout` | `auth:sanctum` | Revoke current Sanctum bearer token |
+| `PUT` | `/api/v1/auth/password` | `auth:sanctum` | Change password and revoke other device tokens |
+| `GET` | `/api/v1/profile` | `auth:sanctum` | Read student profile |
+| `PATCH`, `POST` | `/api/v1/profile` | `auth:sanctum` | Update name/phone or upload/clear avatar (`/storage/avatars/...`) |
+| `GET` | `/api/v1/payment-cards` | `auth:sanctum` | List saved funding cards (`is_default` first) |
+| `POST` | `/api/v1/payment-cards` | `auth:sanctum` | Add saved funding card |
+| `PATCH` | `/api/v1/payment-cards/{paymentCard}` | `auth:sanctum` | Update card details or default funding card |
+| `DELETE` | `/api/v1/payment-cards/{paymentCard}` | `auth:sanctum` | Remove saved funding card |
+| `GET` | `/api/v1/wallets` | `auth:sanctum` | Read Main Wallet and active Service Wallets |
+| `GET` | `/api/v1/transactions` | `auth:sanctum` | Filtered ledger history (`ALL`/`MAIN`/vendor) + monthly summary |
+| `POST` | `/api/v1/transactions/deposit` | `auth:sanctum` | Deposit to Main Wallet (optional `payment_card_id` attribution) |
+| `POST` | `/api/v1/transactions/allocate` | `auth:sanctum` | One-way transfer from Main Wallet to a Service Wallet |
+| `POST` | `/api/v1/transactions/tap` | `auth:sanctum` | Simulate SUCard tap at Shuttle, Cafeteria, or Printing |
+| `POST` | `/api/v1/transactions/refund-last-tap` | `auth:sanctum` | Refund most recent unrefunded card tap |
+
+---
+
+## Code Formatting & Automated Tests
+
+```powershell
+# Format PHP files per Laravel Pint rules (cross-platform PowerShell/macOS/Linux)
+php vendor/bin/pint --format agent
+
+# Run the unit and feature test suite (SQLite :memory:)
+php artisan test --compact
 ```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).

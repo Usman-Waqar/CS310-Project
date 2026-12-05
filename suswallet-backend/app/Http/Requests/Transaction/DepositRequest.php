@@ -14,6 +14,17 @@ class DepositRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $cardId = $this->input('payment_card_id');
+
+        if (is_string($cardId) && trim($cardId) !== '') {
+            $this->merge([
+                'payment_card_id' => strtolower(trim($cardId)),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, list<string>>
      */
@@ -22,6 +33,7 @@ class DepositRequest extends FormRequest
         return [
             'amount' => $this->amountRules('10', '5000'),
             'idempotency_key' => $this->idempotencyKeyRules(),
+            'payment_card_id' => ['nullable', 'uuid'],
         ];
     }
 }

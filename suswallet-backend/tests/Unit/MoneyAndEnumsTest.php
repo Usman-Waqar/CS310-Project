@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\CardBrand;
 use App\Enums\ErrorCode;
 use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
@@ -89,5 +90,16 @@ class MoneyAndEnumsTest extends TestCase
             Wallet::defaultAttributes(true, '250.00')
         );
         $this->assertSame('suswallet-mobile', LoginRequest::DEFAULT_DEVICE_NAME);
+    }
+
+    public function test_card_brand_and_payment_card_error_codes_expose_expected_metadata(): void
+    {
+        $this->assertSame(['VISA', 'MASTERCARD', 'TROY'], CardBrand::values());
+        $this->assertSame('Visa', CardBrand::Visa->label());
+        $this->assertSame('Mastercard', CardBrand::Mastercard->label());
+        $this->assertSame('Troy', CardBrand::Troy->label());
+
+        $this->assertSame(404, ErrorCode::PaymentCardNotFound->defaultHttpStatus());
+        $this->assertSame(422, ErrorCode::InvalidPaymentCard->defaultHttpStatus());
     }
 }

@@ -7,12 +7,14 @@ use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
 use App\Enums\WalletFilter;
 use App\Exceptions\LedgerException;
+use App\Models\PaymentCard;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\Wallet;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class WalletService
 {
@@ -187,13 +189,21 @@ class WalletService
     }
 
     /**
-     * Credit the user's Main Wallet from a simulated bank card.
+     * Credit the user's Main Wallet from a saved or simulated bank card.
      *
      * @return array{transaction: Transaction, replayed: bool}
      */
-    public function deposit(User $user, string $amount, string $idempotencyKey): array
-    {
-        return DB::transaction(function () use ($user, $amount, $idempotencyKey): array {
+    public function deposit(
+        User $user,
+        string $amount,
+        string $idempotencyKey,
+        ?string $paymentCardId = null
+    ): array {
+        $normalizedCardId = $paymentCardId !== null && trim($paymentCardId) !== ''
+            ? strtolower(trim($paymentCardId))
+            : null;
+
+        return DB::transaction(function () use ($user, $amount, $idempotencyKey, $normalizedCardId): array {
             $mainWallet = $this->lockMainWallet($user);
             $normalizedAmount = Money::normalize($amount);
 
@@ -204,8 +214,24 @@ class WalletService
                 expectedAmount: $normalizedAmount,
                 expectedSourceWalletId: null,
                 expectedDestinationWalletId: $mainWallet->id,
+                expectedPaymentCardId: $normalizedCardId,
             )) {
                 return ['transaction' => $existing, 'replayed' => true];
+            }
+
+            $card = null;
+            if ($normalizedCardId !== null) {
+                /** @var PaymentCard|null $card */
+                $card = Str::isUuid($normalizedCardId)
+                    ? $user->paymentCards()->whereKey($normalizedCardId)->first()
+                    : null;
+
+                if (! $card) {
+                    throw new LedgerException(
+                        ErrorCode::InvalidPaymentCard,
+                        'Selected payment card was not found.'
+                    );
+                }
             }
 
             $mainWallet->update(['balance' => Money::add((string) $mainWallet->balance, $normalizedAmount)]);
@@ -220,7 +246,7 @@ class WalletService
                 'idempotency_key' => $idempotencyKey,
                 'is_refunded' => false,
                 'description' => 'Card deposit',
-                'metadata' => Transaction::depositMetadata(),
+                'metadata' => Transaction::depositMetadata($card),
             ]);
 
             $mainWallet->setRelation('vendor', null);
@@ -405,7 +431,6 @@ class WalletService
                 );
             }
 
-            
             /** @var Wallet $serviceWallet */
             $serviceWallet = Wallet::where('id', $lastTap->source_wallet_id)
                 ->with('vendor')
@@ -588,6 +613,7 @@ class WalletService
         ?string $expectedDestinationWalletId = null,
         ?string $expectedVendorCode = null,
         ?string $expectedDescription = null,
+        ?string $expectedPaymentCardId = null,
     ): ?Transaction {
         $existing = Transaction::where('idempotency_key', $idempotencyKey)
             ->with(['sourceWallet.vendor', 'destinationWallet.vendor'])
@@ -611,6 +637,7 @@ class WalletService
             expectedDestinationWalletId: $expectedDestinationWalletId,
             expectedVendorCode: $expectedVendorCode,
             expectedDescription: $expectedDescription,
+            expectedPaymentCardId: $expectedPaymentCardId,
         )) {
             throw new LedgerException(
                 ErrorCode::IdempotencyKeyConflict,

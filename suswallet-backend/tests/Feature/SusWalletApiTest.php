@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
 use App\Enums\VendorCode;
+use App\Exceptions\LedgerException;
 use App\Http\Controllers\Api\WalletController;
+use App\Models\PaymentCard;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\Wallet;
+use App\Services\PaymentCardService;
 use App\Services\WalletService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
@@ -19,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Tests\TestCase;
 
 class SusWalletApiTest extends TestCase
@@ -408,6 +412,25 @@ class SusWalletApiTest extends TestCase
             ->assertJsonPath('data.summary.spent_this_month_formatted', '-₺125,50')
             ->assertJsonCount(10, 'data.transactions');
 
+        $seededTeammate = User::where('email', 'tunarkarimov@sabanciuniv.edu')->firstOrFail();
+        $this->assertTrue(Hash::check('testing-seed-pass', $seededTeammate->password));
+
+        $seededTxs = collect($transactions->json('data.transactions'));
+        $this->assertSame('Campus Debit •••• 4242', $seededTxs->firstWhere('amount', '1241.00')['subtitle']);
+        $this->assertSame('Savings Card •••• 8814', $seededTxs->firstWhere('amount', '500.00')['subtitle']);
+
+        $cards = $this->getJson('/api/v1/payment-cards');
+        $cards->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.nickname', 'Campus Debit')
+            ->assertJsonPath('data.0.is_default', true);
+
+        // Re-running DatabaseSeeder is idempotent (no duplicate users, cards, or demo transactions)
+        $this->seed(DatabaseSeeder::class);
+        $this->assertDatabaseCount('users', 4);
+        $this->assertDatabaseCount('payment_cards', 2);
+        $this->assertDatabaseCount('transactions', 10);
+
         // Confirm demo student's most recent unrefunded tap is Shuttle fare (21.50 TL)
         $this->postJson('/api/v1/transactions/refund-last-tap', [
             'idempotency_key' => 'demo-refund-check',
@@ -751,6 +774,27 @@ class SusWalletApiTest extends TestCase
     {
         $walletService = app(WalletService::class);
 
+        // Run DatabaseSeeder while $this->student has 0 transactions so demo transactions actually seed
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->seed(DatabaseSeeder::class);
+        $seederQueries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $txInserts = array_filter(
+            $seederQueries,
+            static fn (array $entry): bool => str_contains(strtolower($entry['query']), 'insert into "transactions"')
+                || str_contains(strtolower($entry['query']), 'insert into `transactions`')
+        );
+        $txCreatedAtUpdates = array_filter(
+            $seederQueries,
+            static fn (array $entry): bool => (str_contains(strtolower($entry['query']), 'update "transactions"')
+                || str_contains(strtolower($entry['query']), 'update `transactions`'))
+                && str_contains(strtolower($entry['query']), 'created_at')
+        );
+        $this->assertCount(10, $txInserts);
+        $this->assertCount(0, $txCreatedAtUpdates);
+
         DB::flushQueryLog();
         DB::enableQueryLog();
         $payload = $walletService->buildWalletPayload($this->student);
@@ -793,8 +837,15 @@ class SusWalletApiTest extends TestCase
         $depositQueries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        // 1 lockMainWallet SELECT + 1 buildWalletPayload SELECT = 2 total SELECTs on wallets
+        // 1 lockMainWallet SELECT + 1 buildWalletPayload SELECT = 2 total SELECTs on wallets (and 0 payment_cards queries)
         $this->assertSame(2, $countWalletSelects($depositQueries));
+
+        $paymentCardQueries = array_filter(
+            $depositQueries,
+            static fn (array $entry): bool => str_contains(strtolower($entry['query']), '"payment_cards"')
+                || str_contains(strtolower($entry['query']), '`payment_cards`')
+        );
+        $this->assertCount(0, $paymentCardQueries);
 
         // Allocate locks Main + Service wallets in a single FOR UPDATE SELECT (+ 1 buildWalletPayload SELECT = 2)
         DB::flushQueryLog();
@@ -829,19 +880,266 @@ class SusWalletApiTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertSame(1, $countWalletSelects($userProvisionQueries));
+    }
 
-        // DatabaseSeeder inserts demo transactions with target timestamps via Carbon::setTestNow (0 transaction UPDATEs)
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $this->seed(DatabaseSeeder::class);
-        $seederQueries = DB::getQueryLog();
-        DB::disableQueryLog();
+    public function test_student_can_crud_payment_cards_with_default_promotion_and_ownership_isolation(): void
+    {
+        $otherStudent = User::factory()->create();
+        Sanctum::actingAs($this->student);
 
-        $txUpdates = array_filter(
-            $seederQueries,
-            static fn (array $entry): bool => str_contains(strtolower($entry['query']), 'update "transactions"')
-                || str_contains(strtolower($entry['query']), 'update `transactions`')
+        // Read (initially empty)
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Validation errors on invalid expiry / non-string or short last_four / brand
+        $this->postJson('/api/v1/payment-cards', [
+            'nickname' => 'Bad Card',
+            'brand' => 'AMEX',
+            'last_four' => 4242,
+            'expiry' => '13/28',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['brand', 'last_four', 'expiry']);
+
+        // Non-UUID card path returns 404 PAYMENT_CARD_NOT_FOUND on PATCH and DELETE
+        $this->patchJson('/api/v1/payment-cards/not-a-uuid', ['nickname' => 'Test'])
+            ->assertStatus(404)
+            ->assertJsonPath('error_code', 'PAYMENT_CARD_NOT_FOUND');
+
+        $this->deleteJson('/api/v1/payment-cards/not-a-uuid')
+            ->assertStatus(404)
+            ->assertJsonPath('error_code', 'PAYMENT_CARD_NOT_FOUND');
+
+        // First card automatically becomes default even when is_default is false
+        $first = $this->postJson('/api/v1/payment-cards', [
+            'nickname' => 'Campus Visa',
+            'brand' => 'visa',
+            'last_four' => '4242',
+            'expiry' => '08/28',
+            'is_default' => false,
+        ])->assertCreated()
+            ->assertJsonPath('data.brand', 'VISA')
+            ->assertJsonPath('data.is_default', true)
+            ->assertJsonPath('data.masked_label', 'Campus Visa •••• 4242');
+
+        $firstId = $first->json('data.id');
+
+        // Second card with is_default = true demotes first card
+        $second = $this->postJson('/api/v1/payment-cards', [
+            'nickname' => 'Garanti Bonus',
+            'brand' => 'MASTERCARD',
+            'last_four' => '8814',
+            'expiry' => '11/29',
+            'is_default' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.is_default', true);
+
+        $secondId = $second->json('data.id');
+
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $secondId)
+            ->assertJsonPath('data.0.is_default', true)
+            ->assertJsonPath('data.1.id', $firstId)
+            ->assertJsonPath('data.1.is_default', false);
+
+        // Empty PATCH {} is a safe no-op
+        $this->patchJson('/api/v1/payment-cards/'.$firstId, [])
+            ->assertOk()
+            ->assertJsonPath('data.nickname', 'Campus Visa');
+
+        // Uppercase UUID + integer boolean (1) cleanly demotes previous default & promotes first card
+        $this->patchJson('/api/v1/payment-cards/'.strtoupper($firstId), [
+            'nickname' => 'Primary Campus Visa',
+            'is_default' => 1,
+        ])->assertOk()
+            ->assertJsonPath('data.nickname', 'Primary Campus Visa')
+            ->assertJsonPath('data.is_default', true);
+
+        // Unsetting is_default on the current default promotes the other card cleanly
+        $this->patchJson('/api/v1/payment-cards/'.$firstId, [
+            'is_default' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.is_default', false);
+
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $secondId)
+            ->assertJsonPath('data.0.is_default', true);
+
+        // Cross-user isolation: other student cannot update or delete this student's card
+        Sanctum::actingAs($otherStudent);
+
+        $this->patchJson('/api/v1/payment-cards/'.$firstId, [
+            'nickname' => 'Hijacked',
+        ])->assertStatus(404)
+            ->assertJsonPath('error_code', 'PAYMENT_CARD_NOT_FOUND');
+
+        $this->deleteJson('/api/v1/payment-cards/'.$firstId)
+            ->assertStatus(404)
+            ->assertJsonPath('error_code', 'PAYMENT_CARD_NOT_FOUND');
+
+        // Deleting default card promotes remaining card to default; unsetting default on sole card keeps it default
+        Sanctum::actingAs($this->student);
+
+        // Direct service call with string 'false', leading-zero last_four, and UTF-8 Turkish nickname
+        $thirdCard = app(PaymentCardService::class)->create($this->student, [
+            'nickname' => 'İş Bankası',
+            'brand' => 'TROY',
+            'last_four' => '0424',
+            'expiry' => '04/30',
+            'is_default' => 'false',
+        ]);
+        $this->assertFalse($thirdCard->is_default);
+        $this->assertSame('0424', $thirdCard->fresh()->last_four);
+        $this->assertSame('İş Bankası •••• 0424', $thirdCard->maskedLabel());
+
+        $this->deleteJson('/api/v1/payment-cards/'.$thirdCard->id)
+            ->assertOk();
+
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $secondId)
+            ->assertJsonPath('data.0.is_default', true);
+
+        $this->deleteJson('/api/v1/payment-cards/'.$secondId)
+            ->assertOk();
+
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $firstId)
+            ->assertJsonPath('data.0.is_default', true);
+
+        $this->patchJson('/api/v1/payment-cards/'.$firstId, [
+            'is_default' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.is_default', true);
+
+        // Deleting the sole remaining card transitions cleanly to an empty list (0-card deposit fallback)
+        $this->deleteJson('/api/v1/payment-cards/'.$firstId)
+            ->assertOk();
+
+        $this->getJson('/api/v1/payment-cards')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Inactive student is blocked from /api/v1/payment-cards with 403 ACCOUNT_INACTIVE
+        $inactiveStudent = User::factory()->create(['is_active' => false]);
+        Sanctum::actingAs($inactiveStudent);
+        $this->getJson('/api/v1/payment-cards')
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'ACCOUNT_INACTIVE');
+    }
+
+    public function test_database_prevents_duplicate_default_payment_cards_per_user(): void
+    {
+        PaymentCard::factory()->defaultCard()->create(['user_id' => $this->student->id]);
+
+        $this->expectException(QueryException::class);
+
+        PaymentCard::factory()->defaultCard()->create(['user_id' => $this->student->id]);
+    }
+
+    public function test_deposit_supports_optional_payment_card_attribution_and_idempotency(): void
+    {
+        $otherCard = PaymentCard::factory()->create();
+        $myCard = PaymentCard::factory()->defaultCard()->create([
+            'user_id' => $this->student->id,
+            'nickname' => 'Sabanci Card',
+            'last_four' => '1999',
+        ]);
+        $secondOwnedCard = PaymentCard::factory()->create([
+            'user_id' => $this->student->id,
+            'nickname' => 'Backup Debit',
+            'last_four' => '7777',
+        ]);
+
+        Sanctum::actingAs($this->student);
+
+        // Foreign card is rejected with 422 INVALID_PAYMENT_CARD
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-foreign-card',
+            'payment_card_id' => $otherCard->id,
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'INVALID_PAYMENT_CARD');
+
+        // Owned card records masked_label in subtitle
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-my-card-1',
+            'payment_card_id' => $myCard->id,
+        ])->assertCreated()
+            ->assertJsonPath('data.transaction.subtitle', 'Sabanci Card •••• 1999')
+            ->assertJsonPath('data.wallets.main_wallet.balance', '150.00');
+
+        // Replaying with identical key + uppercase UUID normalizes cleanly and returns 200 idempotent_replay: true
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-my-card-1',
+            'payment_card_id' => strtoupper($myCard->id),
+        ])->assertOk()
+            ->assertJsonPath('idempotent_replay', true)
+            ->assertJsonPath('data.wallets.main_wallet.balance', '150.00');
+
+        // Reusing the same key without payment_card_id or with a different owned card triggers 409 conflict
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-my-card-1',
+        ])->assertStatus(409)
+            ->assertJsonPath('error_code', 'IDEMPOTENCY_KEY_CONFLICT');
+
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-my-card-1',
+            'payment_card_id' => $secondOwnedCard->id,
+        ])->assertStatus(409)
+            ->assertJsonPath('error_code', 'IDEMPOTENCY_KEY_CONFLICT');
+
+        // Direct service call with malformed non-UUID payment_card_id throws 422 INVALID_PAYMENT_CARD
+        try {
+            app(WalletService::class)->deposit(
+                user: $this->student,
+                amount: '25.00',
+                idempotencyKey: 'dep-bad-uuid',
+                paymentCardId: 'not-a-uuid',
+            );
+            $this->fail('Expected LedgerException for malformed payment_card_id.');
+        } catch (LedgerException $exception) {
+            $this->assertSame('INVALID_PAYMENT_CARD', $exception->errorCode);
+            $this->assertSame(422, $exception->httpStatus);
+        }
+
+        // Direct service call normalizes uppercase UUIDs cleanly too
+        $directResult = app(WalletService::class)->deposit(
+            user: $this->student,
+            amount: '25.00',
+            idempotencyKey: 'dep-my-card-direct',
+            paymentCardId: strtoupper($myCard->id),
         );
-        $this->assertCount(0, $txUpdates);
+        $this->assertFalse($directResult['replayed']);
+        $this->assertSame('Sabanci Card •••• 1999', $directResult['transaction']->metadata['subtitle']);
+
+        // Idempotent replay still succeeds even after the referenced card is deleted
+        $this->deleteJson('/api/v1/payment-cards/'.$myCard->id)->assertOk();
+
+        $this->postJson('/api/v1/transactions/deposit', [
+            'amount' => '150.00',
+            'idempotency_key' => 'dep-my-card-1',
+            'payment_card_id' => $myCard->id,
+        ])->assertOk()
+            ->assertJsonPath('idempotent_replay', true)
+            ->assertJsonPath('data.transaction.subtitle', 'Sabanci Card •••• 1999');
+    }
+
+    public function test_database_seeder_requires_seed_demo_password_config(): void
+    {
+        config(['suswallet.seed_demo_password' => '']);
+
+        $this->expectException(RuntimeException::class);
+        $this->seed(DatabaseSeeder::class);
     }
 }

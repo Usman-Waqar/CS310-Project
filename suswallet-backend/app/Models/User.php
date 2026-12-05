@@ -79,6 +79,11 @@ class User extends Authenticatable
         return $this->hasMany(Transaction::class, 'initiated_by_user_id');
     }
 
+    public function paymentCards(): HasMany
+    {
+        return $this->hasMany(PaymentCard::class);
+    }
+
     public function initials(): string
     {
         $parts = preg_split('/\s+/', trim($this->full_name)) ?: [];
@@ -164,10 +169,14 @@ class User extends Authenticatable
         ?string $avatarPathInput
     ): array {
         if ($avatarFile !== null) {
-            $this->deleteStoredAvatar($this->avatar_path);
             $storedPath = $avatarFile->store('avatars', 'public');
+            $newAvatarPath = '/storage/'.$storedPath;
 
-            return ['avatar_path' => '/storage/'.$storedPath];
+            if ($this->avatar_path !== $newAvatarPath) {
+                $this->deleteStoredAvatar($this->avatar_path);
+            }
+
+            return ['avatar_path' => $newAvatarPath];
         }
 
         if ($hasAvatarPathInput) {

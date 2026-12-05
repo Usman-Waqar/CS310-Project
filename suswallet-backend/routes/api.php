@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PaymentCardController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\WalletController;
@@ -20,6 +21,11 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::match(['patch', 'post'], '/profile', [ProfileController::class, 'update']);
+
+        Route::get('/payment-cards', [PaymentCardController::class, 'index']);
+        Route::post('/payment-cards', [PaymentCardController::class, 'store']);
+        Route::patch('/payment-cards/{paymentCard}', [PaymentCardController::class, 'update']);
+        Route::delete('/payment-cards/{paymentCard}', [PaymentCardController::class, 'destroy']);
 
         Route::get('/wallets', [WalletController::class, 'index']);
 

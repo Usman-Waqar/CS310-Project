@@ -35,6 +35,7 @@ class TransactionController extends Controller
             user: $request->user(),
             amount: $request->normalizedAmount(),
             idempotencyKey: $request->validated('idempotency_key'),
+            paymentCardId: $request->validated('payment_card_id'),
         );
 
         return $this->ledgerResponse($request, $result, 'Deposit completed.');
