@@ -28,6 +28,16 @@ class Vendor {
         defaultTapPrice: Money.parseApi(json['default_tap_price']),
         iconName: (json['icon_name'] ?? '').toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'code': code,
+        'name': name,
+        'category': category,
+        'default_tap_price': Money.toApi(defaultTapPrice),
+        'default_tap_price_formatted': Money.format(defaultTapPrice),
+        'icon_name': iconName,
+      };
 }
 
 /// Mirrors the backend `WalletResource`.
@@ -60,6 +70,15 @@ class Wallet {
             ? Vendor.fromJson(Map<String, dynamic>.from(json['vendor'] as Map))
             : null,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'is_main': isMain,
+        'balance': Money.toApi(balance),
+        'balance_formatted': Money.format(balance),
+        'currency': currency,
+        'vendor': vendor?.toJson(),
+      };
 }
 
 /// The `{ main_wallet, service_wallets }` payload from `GET /wallets`
@@ -73,6 +92,9 @@ class WalletBundle {
 
   final Wallet? main;
   final List<Wallet> services;
+
+  /// True when the account has no wallets at all (nothing to show).
+  bool get isEmpty => main == null && services.isEmpty;
 
   int get mainBalance => main?.balance ?? 0;
 
@@ -98,4 +120,9 @@ class WalletBundle {
           : const [],
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'main_wallet': main?.toJson(),
+        'service_wallets': [for (final wallet in services) wallet.toJson()],
+      };
 }

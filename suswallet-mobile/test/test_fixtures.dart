@@ -16,6 +16,25 @@ Map<String, dynamic> userJson({String fullName = 'Student Name'}) => {
       'sucard_status': 'Active',
     };
 
+Map<String, dynamic> paymentCardJson({
+  String id = 'card-1',
+  String nickname = 'Campus Debit',
+  String brand = 'VISA',
+  String lastFour = '4242',
+  String expiry = '08/28',
+  bool isDefault = true,
+}) =>
+    {
+      'id': id,
+      'nickname': nickname,
+      'brand': brand,
+      'last_four': lastFour,
+      'expiry': expiry,
+      'is_default': isDefault,
+      'masked_label': '$nickname •••• $lastFour',
+      'created_at': '2026-12-04T12:00:00+03:00',
+    };
+
 Map<String, dynamic> vendorJson(String code, String name, String price) => {
       'id': 'vendor-$code',
       'code': code,

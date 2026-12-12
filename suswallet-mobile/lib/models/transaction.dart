@@ -67,6 +67,20 @@ class LedgerTransaction {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'status': status,
+        'amount': Money.toApi(amount),
+        'amount_formatted': amountFormatted,
+        'sign': sign,
+        'vendor_code': vendorCode,
+        'title': title,
+        'subtitle': subtitle,
+        'is_refunded': isRefunded,
+        'created_at': createdAt.toUtc().toIso8601String(),
+      };
+
   static String _defaultTitle(String type) => switch (type) {
         typeDeposit => 'Card deposit',
         typeAllocation => 'Allocation',
@@ -76,7 +90,7 @@ class LedgerTransaction {
       };
 }
 
-/// Response of the money-moving endpoints (deposit, allocate).
+/// Response of the money-moving endpoints (deposit, allocate, tap, refund).
 class LedgerResult {
   const LedgerResult({
     required this.message,
@@ -91,18 +105,32 @@ class LedgerResult {
   final WalletBundle wallets;
 
   factory LedgerResult.fromJson(Map<String, dynamic> json) {
-    final data = Map<String, dynamic>.from(json['data'] as Map);
+    final rawData = json['data'];
+    final data = rawData is Map ? rawData : const <String, dynamic>{};
+    final transaction = data['transaction'];
+    final wallets = data['wallets'];
     return LedgerResult(
       message: (json['message'] ?? '').toString(),
       replayed: json['idempotent_replay'] == true,
       transaction: LedgerTransaction.fromJson(
-        Map<String, dynamic>.from(data['transaction'] as Map),
+        transaction is Map
+            ? Map<String, dynamic>.from(transaction)
+            : const <String, dynamic>{},
       ),
-      wallets: WalletBundle.fromJson(
-        Map<String, dynamic>.from(data['wallets'] as Map),
-      ),
+      wallets: wallets is Map
+          ? WalletBundle.fromJson(Map<String, dynamic>.from(wallets))
+          : const WalletBundle.empty(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'message': message,
+        'idempotent_replay': replayed,
+        'data': {
+          'transaction': transaction.toJson(),
+          'wallets': wallets.toJson(),
+        },
+      };
 }
 
 /// Monthly deposited & spent totals returned by `GET /api/v1/transactions`.
@@ -139,6 +167,13 @@ class MonthlySummary {
           .toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'deposited_this_month': Money.toApi(depositedThisMonth),
+        'deposited_this_month_formatted': depositedThisMonthFormatted,
+        'spent_this_month': Money.toApi(spentThisMonth),
+        'spent_this_month_formatted': spentThisMonthFormatted,
+      };
 }
 
 /// Full payload of `GET /api/v1/transactions?wallet=...`.
@@ -168,11 +203,17 @@ class TransactionListData {
           : const MonthlySummary.empty(),
       transactions: items is List
           ? items
-          .whereType()
+          .whereType<Map>()
           .map((item) =>
           LedgerTransaction.fromJson(Map<String, dynamic>.from(item)))
           .toList()
           : const [],
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'filter': filter,
+        'summary': summary.toJson(),
+        'transactions': [for (final item in transactions) item.toJson()],
+      };
 }
