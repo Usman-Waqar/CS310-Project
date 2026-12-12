@@ -7,6 +7,7 @@ import '../home/home_screen.dart';
 import '../services/services_screen.dart';
 import '../settings/about_suswallet_screen.dart';
 import '../settings/profile_screen.dart';
+import '../settings/saved_cards_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/sucard_security_screen.dart';
 import '../settings/terms_conditions_screen.dart';
@@ -41,6 +42,8 @@ class MainShell extends ConsumerWidget {
             const TransactionsScreen(),
             SettingsScreen(
               onOpenProfile: () => _openPage(context, const ProfileScreen()),
+              onOpenSavedCards: () =>
+                  _openPage(context, const SavedCardsScreen()),
               onOpenSecurity: () =>
                   _openPage(context, const SUCardSecurityScreen()),
               onOpenTerms: () =>

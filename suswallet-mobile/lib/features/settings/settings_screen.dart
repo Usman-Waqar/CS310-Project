@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/user_profile.dart';
+import '../../state/payment_cards_provider.dart';
 import '../../state/session_controller.dart';
 import '../../state/shell_tab.dart';
 import '../../widgets/common.dart';
@@ -11,12 +12,14 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({
     super.key,
     this.onOpenProfile,
+    this.onOpenSavedCards,
     this.onOpenSecurity,
     this.onOpenTerms,
     this.onOpenAbout,
   });
 
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenSavedCards;
   final VoidCallback? onOpenSecurity;
   final VoidCallback? onOpenTerms;
   final VoidCallback? onOpenAbout;
@@ -24,6 +27,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionProvider).value;
+    final cardsCount = ref.watch(paymentCardsProvider).value?.length ?? 0;
 
     return SingleChildScrollView(
       child: Column(
@@ -41,6 +45,14 @@ class SettingsScreen extends ConsumerWidget {
                     iconColor: AppColors.primary,
                     title: 'Profile',
                     onTap: onOpenProfile ?? () {},
+                  ),
+                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  _SettingsMenuTile(
+                    icon: Icons.credit_card_outlined,
+                    iconColor: AppColors.primary,
+                    title: 'Saved Cards',
+                    trailing: cardsCount > 0 ? _CountBadge(cardsCount) : null,
+                    onTap: onOpenSavedCards ?? () {},
                   ),
                   const Divider(height: 1, indent: 64, color: AppColors.divider),
                   _SettingsMenuTile(
@@ -246,6 +258,31 @@ class _SettingsMenuTile extends StatelessWidget {
                 size: 22,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
