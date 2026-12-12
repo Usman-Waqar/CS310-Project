@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
 import '../core/utils/money.dart';
+import '../models/payment_card.dart';
 import '../models/transaction.dart';
 import '../models/user_profile.dart';
 import '../models/wallet.dart';
@@ -17,7 +19,7 @@ class LoginResult {
   final UserProfile user;
 }
 
-/// Typed access to the `/api/v1` endpoints used by Login, Home and Services.
+/// Typed access to the `/api/v1` endpoints used across the app.
 class SusWalletRepository {
   SusWalletRepository(this._api);
 
@@ -87,6 +89,76 @@ class SusWalletRepository {
     return UserProfile.fromJson(_data(json));
   }
 
+  Future<UserProfile> uploadAvatar({
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final json = await _api.postMultipart(
+      '/profile',
+      FormData.fromMap({
+        'avatar': MultipartFile.fromBytes(bytes, filename: fileName),
+      }),
+    );
+    return UserProfile.fromJson(_data(json));
+  }
+
+  Future<UserProfile> removeAvatar() async => UserProfile.fromJson(
+        _data(await _api.patch('/profile', data: {'avatar_path': null})),
+      );
+
+  // ------------------------------------------------------- Payment cards --
+
+  /// Saved funding cards, default card first.
+  Future<List<PaymentCard>> paymentCards() async {
+    final items = (await _api.get('/payment-cards'))['data'];
+    return items is List
+        ? items
+            .whereType<Map>()
+            .map((item) => PaymentCard.fromJson(Map<String, dynamic>.from(item)))
+            .toList()
+        : const [];
+  }
+
+  Future<PaymentCard> createPaymentCard({
+    required String nickname,
+    required String brand,
+    required String lastFour,
+    required String expiry,
+    bool isDefault = false,
+  }) async {
+    final json = await _api.post('/payment-cards', data: {
+      'nickname': nickname.trim(),
+      'brand': brand.toUpperCase(),
+      'last_four': lastFour.trim(),
+      'expiry': expiry.trim(),
+      'is_default': isDefault,
+    });
+    return PaymentCard.fromJson(_data(json));
+  }
+
+  /// Sends only the fields that are given, so the rest stay unchanged.
+  Future<PaymentCard> updatePaymentCard(
+    String id, {
+    String? nickname,
+    String? brand,
+    String? lastFour,
+    String? expiry,
+    bool? isDefault,
+  }) async {
+    final json = await _api.patch('/payment-cards/$id', data: {
+      'nickname': ?nickname?.trim(),
+      'brand': ?brand?.toUpperCase(),
+      'last_four': ?lastFour?.trim(),
+      'expiry': ?expiry?.trim(),
+      'is_default': ?isDefault,
+    });
+    return PaymentCard.fromJson(_data(json));
+  }
+
+  Future<void> deletePaymentCard(String id) async {
+    await _api.delete('/payment-cards/$id');
+  }
+
   // ------------------------------------------------------------- Wallets --
 
   Future<WalletBundle> wallets() async =>
@@ -119,13 +191,16 @@ class SusWalletRepository {
     return TransactionListData.fromJson(data);
   }
 
+  /// Adds money to the Main Wallet, optionally from a saved funding card.
   Future<LedgerResult> deposit({
     required int amount,
     required String idempotencyKey,
+    String? paymentCardId,
   }) async {
     final json = await _api.post('/transactions/deposit', data: {
       'amount': Money.toApi(amount),
       'idempotency_key': idempotencyKey,
+      'payment_card_id': ?paymentCardId,
     });
     return LedgerResult.fromJson(json);
   }

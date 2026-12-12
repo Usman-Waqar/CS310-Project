@@ -66,6 +66,13 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(String path, {Object? data}) =>
       _send(() => _dio.patch<dynamic>(path, data: data));
 
+  Future<Map<String, dynamic>> delete(String path) =>
+      _send(() => _dio.delete<dynamic>(path));
+
+  /// File uploads. Dio sets the multipart `Content-Type` and boundary itself.
+  Future<Map<String, dynamic>> postMultipart(String path, FormData formData) =>
+      _send(() => _dio.post<dynamic>(path, data: formData));
+
   Future<Map<String, dynamic>> _send(
     Future<Response<dynamic>> Function() request,
   ) async {
