@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../data/suswallet_repository.dart';
 import '../models/transaction.dart';
 import '../models/wallet.dart';
+import 'payment_cards_provider.dart';
 import 'session_controller.dart';
 import 'transactions_provider.dart';
 
@@ -47,10 +48,15 @@ class LedgerActions {
 
   SusWalletRepository get _repository => _ref.read(repositoryProvider);
 
-  Future<LedgerResult> deposit(int amount, {required String idempotencyKey}) =>
+  Future<LedgerResult> deposit(
+    int amount, {
+    required String idempotencyKey,
+    String? paymentCardId,
+  }) =>
       _run(() => _repository.deposit(
             amount: amount,
             idempotencyKey: idempotencyKey,
+            paymentCardId: paymentCardId,
           ));
 
   Future<LedgerResult> allocate(
@@ -93,6 +99,7 @@ class LedgerActions {
     _ref.invalidate(walletsProvider);
     _ref.invalidate(recentTransactionsProvider);
     _ref.invalidate(transactionsListProvider);
+    _ref.invalidate(paymentCardsProvider);
     await Future.wait<Object>([
       _ref.read(walletsProvider.future),
       _ref.read(recentTransactionsProvider.future),
