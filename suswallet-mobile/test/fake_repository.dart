@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,16 @@ class FakeRepository implements SusWalletRepository {
 
   /// Card id sent with each deposit (`null` when no card was chosen).
   final depositCardIds = <String?>[];
+  final depositKeys = <String>[];
+
+  /// Thrown by the next [deposit] only.
+  ApiException? nextDepositError;
+
+  /// Thrown by [paymentCards] until it is set back to `null`.
+  ApiException? paymentCardsError;
+
+  /// Keeps [paymentCards] loading until it completes.
+  Completer<void>? paymentCardsGate;
 
   /// Saved cards in creation order; [paymentCards] sorts like the backend.
   final cards = <PaymentCard>[
@@ -116,10 +128,14 @@ class FakeRepository implements SusWalletRepository {
   // deleted the newest remaining card takes over.
 
   @override
-  Future<List<PaymentCard>> paymentCards() async => [
-        ...cards.where((card) => card.isDefault),
-        ...cards.reversed.where((card) => !card.isDefault),
-      ];
+  Future<List<PaymentCard>> paymentCards() async {
+    await paymentCardsGate?.future;
+    if (paymentCardsError case final error?) throw error;
+    return [
+      ...cards.where((card) => card.isDefault),
+      ...cards.reversed.where((card) => !card.isDefault),
+    ];
+  }
 
   @override
   Future<PaymentCard> createPaymentCard({
@@ -249,6 +265,11 @@ class FakeRepository implements SusWalletRepository {
     required String idempotencyKey,
     String? paymentCardId,
   }) async {
+    depositKeys.add(idempotencyKey);
+    if (nextDepositError case final error?) {
+      nextDepositError = null;
+      throw error;
+    }
     deposits.add(amount);
     depositCardIds.add(paymentCardId);
     mainBalance += amount;
@@ -353,6 +374,7 @@ class FakeRepository implements SusWalletRepository {
 Future<FakeRepository> pumpApp(
     WidgetTester tester, {
       Map<String, Object> prefs = const {},
+      FakeRepository? repository,
     }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -360,7 +382,7 @@ Future<FakeRepository> pumpApp(
 
   SharedPreferences.setMockInitialValues(prefs);
   final sharedPrefs = await SharedPreferences.getInstance();
-  final repository = FakeRepository();
+  repository ??= FakeRepository();
 
   await tester.pumpWidget(
     ProviderScope(
