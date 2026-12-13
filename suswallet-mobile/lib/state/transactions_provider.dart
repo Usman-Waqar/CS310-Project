@@ -24,8 +24,12 @@ NotifierProvider<TransactionFilterController, TransactionFilterOption>(
 );
 
 class TransactionFilterController extends Notifier<TransactionFilterOption> {
+  /// Back to "All" whenever a student signs in or out.
   @override
-  TransactionFilterOption build() => TransactionFilterOption.all;
+  TransactionFilterOption build() {
+    ref.watch(sessionUserIdProvider);
+    return TransactionFilterOption.all;
+  }
 
   void select(TransactionFilterOption option) => state = option;
 }
