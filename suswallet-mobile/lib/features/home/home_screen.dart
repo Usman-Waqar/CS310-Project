@@ -5,7 +5,6 @@ import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/service_style.dart';
 import '../../core/utils/money.dart';
-import '../../models/wallet.dart';
 import '../../state/session_controller.dart';
 import '../../state/shell_tab.dart';
 import '../../state/wallet_providers.dart';
@@ -18,22 +17,32 @@ import 'simulation_tools_card.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  Future<void> _refresh(WidgetRef ref) async {
-    await Future.wait([
-      ref.read(ledgerActionsProvider).refreshAll(),
-      ref.read(sessionProvider.notifier).refreshProfile().catchError((_) {}),
-    ]);
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    try {
+      await Future.wait([
+        ref.read(ledgerActionsProvider).refreshAll(),
+        // The cached profile stays if this fails; the balances report it.
+        ref.read(sessionProvider.notifier).refreshProfile().catchError((_) {}),
+      ]);
+    } catch (error) {
+      if (context.mounted) {
+        showAppSnack(context, describeError(error), error: true);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionProvider).value;
     final walletsAsync = ref.watch(walletsProvider);
-    final wallets = walletsAsync.value ?? const WalletBundle.empty();
+    // Kept when a later refresh fails, so balances never disappear.
+    final wallets = walletsAsync.value;
+    final loading = wallets == null && walletsAsync.isLoading;
+    final main = wallets?.main;
     final top = MediaQuery.paddingOf(context).top;
 
     return RefreshIndicator(
-      onRefresh: () => _refresh(ref),
+      onRefresh: () => _refresh(context, ref),
       edgeOffset: top,
       child: ListView(
         padding: EdgeInsets.zero,
@@ -97,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
                         child: FittedBox(
                           alignment: Alignment.centerLeft,
                           fit: BoxFit.scaleDown,
-                          child: walletsAsync.isLoading && walletsAsync.value == null
+                          child: loading
                               ? const SizedBox(
                                   height: 48,
                                   width: 48,
@@ -110,7 +119,10 @@ class HomeScreen extends ConsumerWidget {
                                   ),
                                 )
                               : Text(
-                                  Money.format(wallets.mainBalance),
+                                  // Never ₺0,00 when the balance is unknown.
+                                  main == null
+                                      ? '—'
+                                      : Money.format(main.balance),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 40,
@@ -120,7 +132,11 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      _DepositPill(onPressed: () => showDepositSheet(context)),
+                      _DepositPill(
+                        onPressed: main == null
+                            ? null
+                            : () => showDepositSheet(context),
+                      ),
                     ],
                   ),
                 ],
@@ -130,13 +146,17 @@ class HomeScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  for (final (index, style) in ServiceStyle.services.indexed) ...[
+                  for (final (index, style)
+                      in ServiceStyle.services.indexed) ...[
                     if (index > 0) const SizedBox(width: 10),
                     Expanded(
                       child: _ServiceTile(
                         style: style,
-                        balance: wallets.serviceFor(style.code)?.balance,
-                        onTopUp: () => showTopUpSheet(context, style.code),
+                        balance: wallets?.serviceFor(style.code)?.balance,
+                        loading: loading,
+                        onTopUp: wallets?.serviceFor(style.code) == null
+                            ? null
+                            : () => showTopUpSheet(context, style.code),
                       ),
                     ),
                   ],
@@ -144,14 +164,26 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (walletsAsync.hasError && walletsAsync.value == null)
+          if (wallets == null && !loading)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: AsyncSectionMessage(
-                message: describeError(walletsAsync.error!),
-                onRetry: () => ref.invalidate(walletsProvider),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: AppCard(
+                child: AsyncSectionMessage(
+                  message: describeError(walletsAsync.error!),
+                  onRetry: () => _retryAll(ref),
+                ),
+              ),
+            )
+          else if (wallets != null && wallets.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: AppCard(
+                child: AsyncSectionMessage(
+                  message: 'No campus wallets found for your account.',
+                ),
               ),
             ),
+          // Stays usable without wallets: a tap then reports the API error.
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: SimulationToolsCard(),
@@ -169,7 +201,7 @@ class HomeScreen extends ConsumerWidget {
 class _DepositPill extends StatelessWidget {
   const _DepositPill({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +214,8 @@ class _DepositPill extends StatelessWidget {
         foregroundColor: AppColors.navy,
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20),
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.35),
+        disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
@@ -194,19 +228,28 @@ class _ServiceTile extends StatelessWidget {
   const _ServiceTile({
     required this.style,
     required this.balance,
+    required this.loading,
     required this.onTopUp,
   });
 
   final ServiceStyle style;
   final int? balance;
-  final VoidCallback onTopUp;
+  final bool loading;
+
+  /// `null` while the wallet is not available; the "+" is hidden then.
+  final VoidCallback? onTopUp;
 
   @override
   Widget build(BuildContext context) {
+    final balanceLabel = balance != null
+        ? Money.format(balance!)
+        : (loading ? 'loading' : 'not available');
     return Semantics(
       button: true,
-      label: '${style.label} wallet, '
-          '${balance == null ? 'loading' : Money.format(balance!)}. Top up',
+      enabled: onTopUp != null,
+      label:
+          '${style.label} wallet, $balanceLabel'
+          '${onTopUp == null ? '' : '. Top up'}',
       excludeSemantics: true,
       child: Material(
         color: style.color,
@@ -226,27 +269,33 @@ class _ServiceTile extends StatelessWidget {
                     height: 50,
                     decoration: const BoxDecoration(
                       color: Colors.white,
-                      borderRadius:
-                          BorderRadius.only(bottomRight: Radius.circular(48)),
+                      borderRadius: BorderRadius.only(
+                        bottomRight: Radius.circular(48),
+                      ),
                     ),
                     padding: const EdgeInsets.only(left: 12, top: 10),
                     alignment: Alignment.topLeft,
                     child: Icon(style.icon, color: style.color, size: 26),
                   ),
                 ),
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      shape: BoxShape.circle,
+                if (onTopUp != null)
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.3),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.add,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 20),
                   ),
-                ),
                 Positioned(
                   right: 12,
                   left: 8,
@@ -324,6 +373,8 @@ class _RecentTransactionsCard extends ConsumerWidget {
             ],
           ),
           recent.when(
+            // A failed refresh keeps the list; the SnackBar reports it.
+            skipError: true,
             loading: () => const AsyncSectionMessage(loading: true),
             error: (error, _) => AsyncSectionMessage(
               message: describeError(error),
@@ -344,4 +395,10 @@ class _RecentTransactionsCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Retry after a failed first load: reloads everything pull-to-refresh does.
+/// A new failure shows up again in the error message, so it is not rethrown.
+void _retryAll(WidgetRef ref) {
+  ref.read(ledgerActionsProvider).refreshAll().catchError((_) {});
 }

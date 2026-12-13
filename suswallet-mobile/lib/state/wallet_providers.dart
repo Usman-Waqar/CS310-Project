@@ -94,7 +94,8 @@ class LedgerActions {
     return result;
   }
 
-  /// Pull-to-refresh for Home and Services.
+  /// Pull-to-refresh for Home and Services. Throws the first error once both
+  /// requests have finished; the data loaded earlier stays on screen.
   Future<void> refreshAll() async {
     _ref.invalidate(walletsProvider);
     _ref.invalidate(recentTransactionsProvider);
@@ -103,6 +104,6 @@ class LedgerActions {
     await Future.wait<Object>([
       _ref.read(walletsProvider.future),
       _ref.read(recentTransactionsProvider.future),
-    ]).catchError((_) => const <Object>[]);
+    ]);
   }
 }
