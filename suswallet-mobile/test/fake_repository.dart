@@ -371,10 +371,12 @@ class FakeRepository implements SusWalletRepository {
 
 /// Starts the whole app on a phone-sized screen with a [FakeRepository].
 /// Pass `prefs: {'suswallet.auth_token': 'saved-token'}` to start signed in.
+/// Use `settle: false` when something is meant to still be loading.
 Future<FakeRepository> pumpApp(
     WidgetTester tester, {
       Map<String, Object> prefs = const {},
       FakeRepository? repository,
+      bool settle = true,
     }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -394,6 +396,13 @@ Future<FakeRepository> pumpApp(
       child: const SusWalletApp(useGoogleFonts: false),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // Long enough for the saved session to load, while spinners keep going.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
   return repository;
 }
