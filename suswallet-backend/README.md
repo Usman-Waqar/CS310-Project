@@ -6,7 +6,7 @@ REST API for the **SUSWallet** mobile application (`../suswallet-mobile/`), buil
 
 ## Requirements
 
-- **PHP 8.3+** with `bcmath` and `pdo_sqlite` extensions enabled (`pdo_pgsql` optional for PostgreSQL)
+- **PHP 8.4.1+** with `bcmath` and `pdo_sqlite` extensions enabled (`pdo_pgsql` optional for PostgreSQL). The committed `composer.lock` installs Symfony 8.1 packages, which need PHP 8.4.1 or newer.
 - **Composer**
 
 ---
