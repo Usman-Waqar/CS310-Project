@@ -16,10 +16,20 @@ class ServicesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final walletsAsync = ref.watch(walletsProvider);
+    // Kept when a later refresh fails, so balances never disappear.
     final wallets = walletsAsync.value;
+    final hasWallets = wallets != null && !wallets.isEmpty;
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(ledgerActionsProvider).refreshAll(),
+      onRefresh: () async {
+        try {
+          await ref.read(ledgerActionsProvider).refreshAll();
+        } catch (error) {
+          if (context.mounted) {
+            showAppSnack(context, describeError(error), error: true);
+          }
+        }
+      },
       edgeOffset: MediaQuery.paddingOf(context).top,
       child: ListView(
         padding: EdgeInsets.zero,
@@ -34,43 +44,60 @@ class ServicesScreen extends ConsumerWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _WalletCard(
-                style: ServiceStyle.main,
-                title: 'Main Wallet',
-                subtitle: 'Unallocated · available to allocate',
-                titleColor: AppColors.navy,
-                balance: wallets?.main?.balance,
-                actionLabel: 'Deposit',
-                onAction: () => showDepositSheet(context),
-              ),
+              child: switch (wallets) {
+                null when walletsAsync.isLoading => const AppCard(
+                  child: AsyncSectionMessage(loading: true),
+                ),
+                null => AppCard(
+                  child: AsyncSectionMessage(
+                    message: describeError(walletsAsync.error!),
+                    onRetry: () => _retryAll(ref),
+                  ),
+                ),
+                final wallets when wallets.isEmpty => const AppCard(
+                  child: AsyncSectionMessage(
+                    message: 'No wallets available for this account yet.',
+                  ),
+                ),
+                final wallets => _WalletCard(
+                  style: ServiceStyle.main,
+                  title: 'Main Wallet',
+                  subtitle: 'Unallocated · available to allocate',
+                  titleColor: AppColors.navy,
+                  balance: wallets.main?.balance,
+                  actionLabel: 'Deposit',
+                  onAction: wallets.main == null
+                      ? null
+                      : () => showDepositSheet(context),
+                ),
+              },
             ),
           ),
-          if (walletsAsync.hasError && wallets == null)
-            AsyncSectionMessage(
-              message: describeError(walletsAsync.error!),
-              onRetry: () => ref.invalidate(walletsProvider),
-            ),
-          for (final style in ServiceStyle.services)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: _WalletCard(
-                style: style,
-                title: style.label,
-                subtitle:
-                    'Locked to ${style.label.toLowerCase()} vendor',
-                titleColor: style.color,
-                balance: wallets?.serviceFor(style.code)?.balance,
-                actionLabel: 'Top up',
-                onAction: () => showTopUpSheet(context, style.code),
+          if (hasWallets) ...[
+            for (final style in ServiceStyle.services)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: _WalletCard(
+                  style: style,
+                  title: style.label,
+                  subtitle: 'Locked to ${style.label.toLowerCase()} vendor',
+                  titleColor: style.color,
+                  balance: wallets.serviceFor(style.code)?.balance,
+                  actionLabel: 'Top up',
+                  // A wallet missing from the account can't be topped up.
+                  onAction: wallets.serviceFor(style.code) == null
+                      ? null
+                      : () => showTopUpSheet(context, style.code),
+                ),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 20, 16, 24),
+              child: InfoNote(
+                'Funds moved from the Main Wallet to a service are locked to '
+                'that vendor and can\'t be transferred to another service.',
               ),
             ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, 24),
-            child: InfoNote(
-              'Funds moved from the Main Wallet to a service are locked to '
-              'that vendor and can\'t be transferred to another service.',
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -94,7 +121,7 @@ class _WalletCard extends StatelessWidget {
   final Color titleColor;
   final int? balance;
   final String actionLabel;
-  final VoidCallback onAction;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -182,4 +209,10 @@ class _WalletCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Retry after a failed first load: reloads everything pull-to-refresh does.
+/// A new failure shows up again in the error message, so it is not rethrown.
+void _retryAll(WidgetRef ref) {
+  ref.read(ledgerActionsProvider).refreshAll().catchError((_) {});
 }
