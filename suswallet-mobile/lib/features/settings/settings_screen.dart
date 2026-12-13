@@ -5,7 +5,6 @@ import '../../core/theme/app_colors.dart';
 import '../../models/user_profile.dart';
 import '../../state/payment_cards_provider.dart';
 import '../../state/session_controller.dart';
-import '../../state/shell_tab.dart';
 import '../../widgets/common.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -125,10 +124,9 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
-      await ref.read(sessionProvider.notifier).logout();
-      ref.read(shellTabProvider.notifier).select(ShellTab.home);
-    }
+    // The app then shows Login with "Logged out successfully.", and the
+    // tabs go back to Home on their own (see shellTabProvider).
+    if (confirmed == true) await ref.read(sessionProvider.notifier).logout();
   }
 }
 
