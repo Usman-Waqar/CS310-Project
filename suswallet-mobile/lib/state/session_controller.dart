@@ -22,9 +22,19 @@ class SessionController extends AsyncNotifier<UserProfile?> {
   SessionStorage get _storage => ref.read(sessionStorageProvider);
   SusWalletRepository get _repository => ref.read(repositoryProvider);
 
+  SessionEndReason? _endReason;
+
+  /// Why the last session ended, or `null`. Returned only once, so a later
+  /// session never shows an old message.
+  SessionEndReason? takeEndReason() {
+    final reason = _endReason;
+    _endReason = null;
+    return reason;
+  }
+
   @override
   Future<UserProfile?> build() async {
-    ref.read(apiClientProvider).onUnauthorized = _handleUnauthorized;
+    ref.read(apiClientProvider).onSessionRevoked = _handleSessionRevoked;
 
     if (_storage.token == null) return null;
 
@@ -46,6 +56,7 @@ class SessionController extends AsyncNotifier<UserProfile?> {
 
   /// Throws [ApiException] on failure; the login screen shows the message.
   Future<void> login({required String email, required String password}) async {
+    _endReason = null;
     final result = await _repository.login(
       email: email.trim().toLowerCase(),
       password: password,
@@ -65,8 +76,9 @@ class SessionController extends AsyncNotifier<UserProfile?> {
     state = AsyncData(user);
   }
 
-  void _handleUnauthorized() {
+  void _handleSessionRevoked(SessionEndReason reason) {
     if (state.value == null) return;
+    _endReason = reason;
     _storage.clear();
     state = const AsyncData(null);
   }
@@ -78,6 +90,9 @@ class SessionController extends AsyncNotifier<UserProfile?> {
       // Clear local session even if the server is unreachable.
     }
     await _storage.clear();
+    // Already logged out by an expired session while waiting: keep that reason.
+    if (state.value == null) return;
+    _endReason = SessionEndReason.loggedOut;
     state = const AsyncData(null);
   }
 }

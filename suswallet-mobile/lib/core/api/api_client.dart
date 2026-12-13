@@ -11,6 +11,18 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return client;
 });
 
+/// Why a signed-in student was sent back to the Login screen.
+enum SessionEndReason {
+  /// The student tapped Log Out.
+  loggedOut,
+
+  /// The server rejected the saved token (`401`), e.g. it was revoked.
+  expired,
+
+  /// The server reported `403 ACCOUNT_INACTIVE` for an active session.
+  inactive,
+}
+
 /// Thin wrapper around Dio that attaches the Sanctum bearer token, asks for
 /// JSON, and converts every failure into an [ApiException].
 class ApiClient {
@@ -34,10 +46,8 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) {
-          final isLoginCall = error.requestOptions.path.contains('/auth/login');
-          if (error.response?.statusCode == 401 && !isLoginCall) {
-            onUnauthorized?.call();
-          }
+          final reason = _sessionEndReason(error);
+          if (reason != null) onSessionRevoked?.call(reason);
           handler.next(error);
         },
       ),
@@ -47,9 +57,28 @@ class ApiClient {
   final SessionStorage _storage;
   final Dio _dio;
 
-  /// Called when an authenticated request is rejected with 401 (expired or
-  /// revoked token). The session controller uses this to return to Login.
-  void Function()? onUnauthorized;
+  /// Called when the server ends the session: `401` for an expired or revoked
+  /// token, or `403 ACCOUNT_INACTIVE`. The session controller uses this to
+  /// return to Login.
+  void Function(SessionEndReason reason)? onSessionRevoked;
+
+  /// Login and logout are excluded: a wrong password is not an expired
+  /// session, and logging out with an already revoked token is still a
+  /// normal logout.
+  static SessionEndReason? _sessionEndReason(DioException error) {
+    final path = error.requestOptions.path;
+    if (path.contains('/auth/login') || path.contains('/auth/logout')) {
+      return null;
+    }
+    final response = error.response;
+    final body = response?.data;
+    final errorCode = body is Map ? body['error_code']?.toString() : null;
+    return switch (response?.statusCode) {
+      401 => SessionEndReason.expired,
+      403 when errorCode == 'ACCOUNT_INACTIVE' => SessionEndReason.inactive,
+      _ => null,
+    };
+  }
 
   Future<Map<String, dynamic>> get(
     String path, {
