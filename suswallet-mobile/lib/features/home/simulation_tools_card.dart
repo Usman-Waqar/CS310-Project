@@ -5,6 +5,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/service_style.dart';
 import '../../core/utils/money.dart';
+import '../../models/wallet.dart';
 import '../../state/wallet_providers.dart';
 import '../../widgets/common.dart';
 import '../transfers/amount_sheet_parts.dart';
@@ -33,6 +34,10 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
   /// Key of the tap that failed, reused on retry so a lost response can never
   /// charge twice. Cleared once the amount or service changes.
   String? _pendingTapKey;
+
+  /// True once the student typed or used −/+. Until then the amount follows
+  /// the vendor's default fare, which may arrive after this card is built.
+  bool _amountEditedByUser = false;
 
   @override
   void initState() {
@@ -69,26 +74,41 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
     return null;
   }
 
-  void _setAmount(int cents) {
+  void _setAmount(int cents, {required bool byUser}) {
     final text = Money.toInput(cents);
     _amountController.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    _onAmountEdited();
+    _onAmountChanged(byUser: byUser);
   }
 
-  void _onAmountEdited() => setState(() => _pendingTapKey = null);
+  void _onAmountChanged({required bool byUser}) => setState(() {
+    _pendingTapKey = null;
+    _amountEditedByUser = byUser;
+  });
 
   void _selectService(ServiceStyle service) {
     if (service.code == _service.code) return;
     _service = service;
-    _setAmount(_defaultPriceFor(service));
+    _setAmount(_defaultPriceFor(service), byUser: false);
   }
 
   void _stepAmount(int delta) {
     final current = _amount ?? 0;
-    _setAmount((current + delta).clamp(minAmount, maxAmount));
+    _setAmount((current + delta).clamp(minAmount, maxAmount), byUser: true);
+  }
+
+  /// Switches to the vendor's real default fare once the wallets load, unless
+  /// the student has already changed the amount.
+  void _syncDefaultFare(WalletBundle? previous, WalletBundle? next) {
+    int? fare(WalletBundle? wallets) =>
+        wallets?.serviceFor(_service.code)?.vendor?.defaultTapPrice;
+    final nextFare = fare(next);
+    if (_amountEditedByUser || nextFare == null || fare(previous) != null) {
+      return;
+    }
+    _setAmount(nextFare, byUser: false);
   }
 
   Future<void> _tapCard() async {
@@ -142,6 +162,11 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      walletsProvider,
+      (previous, next) => _syncDefaultFare(previous?.value, next.value),
+    );
+
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -214,8 +239,11 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
   }
 
   Widget _buildPanel() {
-    final balance =
-        ref.watch(walletsProvider).value?.serviceFor(_service.code)?.balance;
+    final balance = ref
+        .watch(walletsProvider)
+        .value
+        ?.serviceFor(_service.code)
+        ?.balance;
     final amount = _amount;
     final error = _amountError;
 
@@ -249,7 +277,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                       fontSize: 28,
                       verticalPadding: 12,
                       enabled: !_busy,
-                      onChanged: (_) => _onAmountEdited(),
+                      onChanged: (_) => _onAmountChanged(byUser: true),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -278,9 +306,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy || error != null ? null : _tapCard,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _service.color,
-                ),
+                style: FilledButton.styleFrom(backgroundColor: _service.color),
                 icon: _busy
                     ? const SizedBox(
                         width: 20,
