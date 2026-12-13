@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,41 +8,8 @@ import 'package:suswallet_mobile/core/api/api_exception.dart';
 import 'package:suswallet_mobile/core/storage/session_storage.dart';
 import 'package:suswallet_mobile/data/suswallet_repository.dart';
 
+import 'fake_server.dart';
 import 'test_fixtures.dart';
-
-/// Answers every request with [body] and records what the app really sent.
-class FakeServer implements HttpClientAdapter {
-  int status = 200;
-  Object? body = const <String, dynamic>{};
-
-  late RequestOptions request;
-  String sentText = '';
-
-  Map<String, dynamic> get sentJson =>
-      jsonDecode(sentText) as Map<String, dynamic>;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    request = options;
-    final bytes = <int>[];
-    if (requestStream != null) await requestStream.forEach(bytes.addAll);
-    sentText = utf8.decode(bytes, allowMalformed: true);
-    return ResponseBody.fromString(
-      jsonEncode(body),
-      status,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
 
 void main() {
   late FakeServer server;
