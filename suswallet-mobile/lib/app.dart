@@ -2,24 +2,73 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/api/api_client.dart';
 import 'core/api/api_exception.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/shell/main_shell.dart';
+import 'models/user_profile.dart';
 import 'state/session_controller.dart';
 
-class SusWalletApp extends StatelessWidget {
+class SusWalletApp extends ConsumerStatefulWidget {
   const SusWalletApp({super.key, this.useGoogleFonts = true});
 
   final bool useGoogleFonts;
 
   @override
+  ConsumerState<SusWalletApp> createState() => _SusWalletAppState();
+}
+
+class _SusWalletAppState extends ConsumerState<SusWalletApp> {
+  // Owned by this widget (not global), so tests can start the app many times.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  /// When the student is signed out for any reason, closes every page, sheet
+  /// and dialog above Login, then says why.
+  void _onSessionChanged(
+    AsyncValue<UserProfile?>? previous,
+    AsyncValue<UserProfile?> next,
+  ) {
+    if (previous?.value == null || next.value != null) return;
+
+    final reason = ref.read(sessionProvider.notifier).takeEndReason();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      final message = switch (reason) {
+        SessionEndReason.loggedOut => 'Logged out successfully.',
+        SessionEndReason.expired =>
+          'Your session expired. Please log in again.',
+        SessionEndReason.inactive =>
+          'Your SUCard account is currently inactive.',
+        null => null,
+      };
+      if (message == null) return;
+      // Shown by the app, so it stays visible after Login replaces the page.
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: reason == SessionEndReason.loggedOut
+                ? AppColors.navy
+                : AppColors.danger,
+          ),
+        );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider, _onSessionChanged);
+
     return MaterialApp(
       title: 'SUSWallet',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(useGoogleFonts: useGoogleFonts),
+      navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
+      theme: AppTheme.light(useGoogleFonts: widget.useGoogleFonts),
       home: const SessionGate(),
     );
   }
