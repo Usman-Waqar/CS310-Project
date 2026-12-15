@@ -308,7 +308,7 @@ void showAppSnack(BuildContext context, String message, {bool error = false}) {
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: error ? AppColors.danger : AppColors.navy,
+        backgroundColor: error ? AppColors.danger : null,
       ),
     );
 }
