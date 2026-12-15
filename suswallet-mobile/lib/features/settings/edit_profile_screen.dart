@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/media/avatar_picker.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/suswallet_repository.dart';
 import '../../state/session_controller.dart';
 import '../../widgets/common.dart';
 import '../../widgets/form_fields.dart';
+
+enum _PhotoAction { gallery, camera, remove }
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -16,12 +19,14 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
+  static const _maxAvatarBytes = 5 * 1024 * 1024; // 5 MB
+  static final RegExp _phonePattern = RegExp(r'^\+?[0-9\s\-()]{7,20}$');
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   bool _saving = false;
-
-  static final RegExp _phonePattern = RegExp(r'^\+?[0-9\s\-()]{7,20}$');
+  bool _updatingPhoto = false;
 
   @override
   void initState() {
@@ -53,6 +58,161 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return 'Enter a valid phone number (e.g. +90 532 123 45 12).';
     }
     return null;
+  }
+
+  Future<void> _openPhotoOptions(bool hasAvatar) async {
+    if (_updatingPhoto || _saving) return;
+
+    final palette = context.palette;
+    final action = await showModalBottomSheet<_PhotoAction>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Text(
+                'Profile photo',
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primary,
+              ),
+              title: Text(
+                'Choose from gallery',
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.gallery),
+            ),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: const Icon(
+                Icons.camera_alt_outlined,
+                color: AppColors.primary,
+              ),
+              title: Text(
+                'Take a photo',
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.camera),
+            ),
+            if (hasAvatar)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: AppColors.danger,
+                ),
+                title: const Text(
+                  'Remove photo',
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_PhotoAction.remove),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _PhotoAction.gallery:
+        await _pickAndUploadPhoto(AvatarSource.gallery);
+      case _PhotoAction.camera:
+        await _pickAndUploadPhoto(AvatarSource.camera);
+      case _PhotoAction.remove:
+        await _removePhoto();
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto(AvatarSource source) async {
+    PickedAvatar? picked;
+    try {
+      picked = await ref.read(avatarPickerProvider).pick(source);
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(context, describeError(error), error: true);
+      return;
+    }
+
+    if (picked == null || !mounted) return;
+    if (picked.bytes.isEmpty) {
+      showAppSnack(context, 'Selected image is empty.', error: true);
+      return;
+    }
+    if (picked.bytes.length > _maxAvatarBytes) {
+      showAppSnack(
+        context,
+        'Choose an image smaller than 5 MB.',
+        error: true,
+      );
+      return;
+    }
+
+    setState(() => _updatingPhoto = true);
+    try {
+      final updated = await ref.read(repositoryProvider).uploadAvatar(
+        bytes: picked.bytes,
+        fileName: picked.fileName,
+      );
+      ref.read(sessionProvider.notifier).updateUser(updated);
+      if (!mounted) return;
+      showAppSnack(context, 'Profile photo updated.');
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      showAppSnack(context, error.message, error: true);
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(context, describeError(error), error: true);
+    } finally {
+      if (mounted) setState(() => _updatingPhoto = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    setState(() => _updatingPhoto = true);
+    try {
+      final updated = await ref.read(repositoryProvider).removeAvatar();
+      ref.read(sessionProvider.notifier).updateUser(updated);
+      if (!mounted) return;
+      showAppSnack(context, 'Profile photo removed.');
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      showAppSnack(context, error.message, error: true);
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(context, describeError(error), error: true);
+    } finally {
+      if (mounted) setState(() => _updatingPhoto = false);
+    }
   }
 
   Future<void> _handleSave() async {
@@ -110,6 +270,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
+    final hasAvatar = user?.resolvedAvatarUrl != null;
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -125,42 +286,64 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 bottom: Center(
                   child: Column(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          UserAvatar(user: user, size: 82),
-                          Positioned(
-                            right: -2,
-                            bottom: -2,
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: palette.headerBackground,
-                                  width: 2,
+                      GestureDetector(
+                        onTap: _updatingPhoto
+                            ? null
+                            : () => _openPhotoOptions(hasAvatar),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            UserAvatar(user: user, size: 82),
+                            if (_updatingPhoto)
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.camera_alt_outlined,
-                                color: Colors.white,
-                                size: 15,
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: palette.headerBackground,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  color: Colors.white,
+                                  size: 15,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: () => showAppSnack(
-                          context,
-                          'Photo upload will be enabled with media picker.',
-                        ),
-                        child: const Text(
-                          'Change photo',
-                          style: TextStyle(color: Colors.white),
+                        onPressed: _updatingPhoto
+                            ? null
+                            : () => _openPhotoOptions(hasAvatar),
+                        child: Text(
+                          _updatingPhoto ? 'Updating photo…' : 'Change photo',
+                          style: const TextStyle(color: Colors.white),
                         ),
                       ),
                     ],
@@ -223,7 +406,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     const SizedBox(height: 20),
                     FilledButton(
-                      onPressed: _saving ? null : _handleSave,
+                      onPressed: _saving || _updatingPhoto ? null : _handleSave,
                       child: _saving
                           ? const SizedBox(
                         width: 22,
