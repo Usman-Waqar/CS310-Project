@@ -33,7 +33,7 @@ Future<void> showDepositSheet(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final result = await showAmountSheet<DepositSheetResult>(
     context,
-    (_) => const DepositSheet(),
+        (_) => const DepositSheet(),
   );
   switch (result) {
     case DepositCompleted(:final message):
@@ -110,7 +110,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
       if (card.id == _pickedCardId) return card;
     }
     return cards.firstWhere(
-      (card) => card.isDefault,
+          (card) => card.isDefault,
       orElse: () => cards.first,
     );
   }
@@ -138,10 +138,10 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
     });
     try {
       final result = await ref.read(ledgerActionsProvider).deposit(
-            amount,
-            idempotencyKey: _idempotencyKey!,
-            paymentCardId: cardId,
-          );
+        amount,
+        idempotencyKey: _idempotencyKey!,
+        paymentCardId: cardId,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(DepositCompleted(
         'Deposited ${result.transaction.amountFormatted} to Main Wallet',
@@ -167,6 +167,8 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final navyAccent = palette.isDark ? AppColors.primary : AppColors.navy;
     final balance = ref.watch(walletsProvider).value?.mainBalance ?? 0;
     final amount = _amount ?? 0;
     final cardsAsync = ref.watch(paymentCardsProvider);
@@ -192,9 +194,9 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         const SizedBox(height: 14),
         Text(
           'Min ${Money.formatWhole(DepositSheet.minAmount)} · '
-          'Max ${Money.formatWhole(DepositSheet.maxAmount)} · Simulated payment',
+              'Max ${Money.formatWhole(DepositSheet.maxAmount)} · Simulated payment',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+          style: TextStyle(color: palette.textMuted, fontSize: 13.5),
         ),
         const SizedBox(height: 16),
         Row(
@@ -205,7 +207,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
                 child: QuickAmountChip(
                   label: Money.formatWhole(quick),
                   selected: amount == quick,
-                  selectedColor: AppColors.navy,
+                  selectedColor: navyAccent,
                   onTap: _submitting ? null : () => _selectQuick(quick),
                 ),
               ),
@@ -222,7 +224,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         ),
         const SizedBox(height: 6),
         SummaryLine(label: 'Deposit amount', value: Money.format(amount)),
-        const Divider(height: 1, color: AppColors.divider),
+        Divider(height: 1, color: palette.divider),
         SummaryLine(
           label: 'New Main Wallet balance',
           value: Money.format(balance + (_isValid ? amount : 0)),
@@ -233,16 +235,16 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
           onPressed: _isValid && cardsReady && !_submitting
               ? () => _submit(selectedCard?.id)
               : null,
-          style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+          style: FilledButton.styleFrom(backgroundColor: navyAccent),
           child: _submitting
               ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2.5,
-                  ),
-                )
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              color: Colors.white,
+              strokeWidth: 2.5,
+            ),
+          )
               : Text('Deposit ${Money.format(amount)}'),
         ),
       ],
@@ -269,6 +271,7 @@ class _FundingCardSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final cards = cardsAsync.value;
 
     final String status;
@@ -297,7 +300,7 @@ class _FundingCardSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
       decoration: BoxDecoration(
-        color: AppColors.field,
+        color: palette.field,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -310,8 +313,8 @@ class _FundingCardSection extends StatelessWidget {
               Expanded(
                 child: Text(
                   status,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: palette.textPrimary,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
                   ),
@@ -333,7 +336,7 @@ class _FundingCardSection extends StatelessWidget {
                         label: Text(card.displayLabel),
                         selected: card.id == selected?.id,
                         onSelected:
-                            onPick == null ? null : (_) => onPick!(card),
+                        onPick == null ? null : (_) => onPick!(card),
                       ),
                     ),
                 ],

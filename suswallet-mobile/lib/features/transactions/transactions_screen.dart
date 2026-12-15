@@ -15,6 +15,7 @@ class TransactionsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final selectedFilter = ref.watch(transactionFilterProvider);
     final transactionsAsync = ref.watch(transactionsListProvider);
     final dismissedIds = ref.watch(dismissedTransactionsProvider);
@@ -23,7 +24,7 @@ class TransactionsScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColoredBox(
-          color: AppColors.navy,
+          color: palette.headerBackground,
           child: PageHeader(
             title: 'Transactions',
             bottomPadding: 20,
@@ -101,6 +102,7 @@ class TransactionsScreen extends ConsumerWidget {
       WidgetRef ref,
       List<LedgerTransaction> transactions,
       ) {
+    final palette = context.palette;
     final grouped = <String, List<LedgerTransaction>>{};
     final now = DateTime.now();
 
@@ -116,8 +118,8 @@ class TransactionsScreen extends ConsumerWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 10, top: 4),
           child: Text(
             dateLabel,
-            style: const TextStyle(
-              color: AppColors.textMuted,
+            style: TextStyle(
+              color: palette.textMuted,
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
             ),
@@ -220,7 +222,7 @@ class _FilterPill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? AppColors.navy : Colors.white,
+            color: selected ? context.palette.headerBackground : Colors.white,
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
@@ -237,6 +239,7 @@ class _MonthlySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       child: Row(
@@ -245,12 +248,12 @@ class _MonthlySummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Deposited this month',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.textMuted,
+                    color: palette.textMuted,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                   ),
@@ -273,18 +276,18 @@ class _MonthlySummaryCard extends StatelessWidget {
             width: 1,
             height: 36,
             margin: const EdgeInsets.symmetric(horizontal: 12),
-            color: AppColors.divider,
+            color: palette.divider,
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Spent this month',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.textMuted,
+                    color: palette.textMuted,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                   ),
@@ -294,8 +297,8 @@ class _MonthlySummaryCard extends StatelessWidget {
                   summary.spentThisMonthFormatted,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.navy,
+                  style: TextStyle(
+                    color: palette.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
