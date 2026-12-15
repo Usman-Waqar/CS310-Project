@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:suswallet_mobile/core/api/api_exception.dart';
 import 'package:suswallet_mobile/features/auth/login_screen.dart';
 import 'package:suswallet_mobile/features/home/simulation_tools_card.dart';
 
@@ -97,7 +98,10 @@ void main() {
 
   testWidgets('Transactions tab filters, shows summary, and is read-only',
           (tester) async {
-        await pumpApp(tester, prefs: {'suswallet.auth_token': 'saved-token'});
+        final repository = await pumpApp(
+          tester,
+          prefs: {'suswallet.auth_token': 'saved-token'},
+        );
 
         // "See all" on Home jumps to the Transactions tab.
         await tester.tap(find.text('See all'));
@@ -114,6 +118,20 @@ void main() {
         expect(find.text('Card deposit'), findsNothing);
         expect(find.text('Shuttle fare'), findsWidgets);
         expect(find.byTooltip('Remove transaction'), findsNothing);
+
+        // Failed pull-to-refresh keeps the loaded list and shows a SnackBar.
+        repository.transactionsError = const ApiException(
+          message: 'Could not refresh transactions.',
+        );
+        await tester.fling(
+          find.text('Deposited this month'),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shuttle fare'), findsWidgets);
+        expect(find.text('Could not refresh transactions.'), findsOneWidget);
       });
 
   testWidgets('Settings tab navigates to Profile, Edit profile, and Security',

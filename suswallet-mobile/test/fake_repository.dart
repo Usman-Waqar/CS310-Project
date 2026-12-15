@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suswallet_mobile/app.dart';
@@ -36,6 +37,9 @@ class FakeRepository implements SusWalletRepository {
   /// Thrown by [paymentCards] until it is set back to `null`.
   ApiException? paymentCardsError;
 
+  /// Thrown by [transactions] until it is set back to `null`.
+  ApiException? transactionsError;
+
   /// Keeps [paymentCards] loading until it completes.
   Completer<void>? paymentCardsGate;
 
@@ -56,16 +60,15 @@ class FakeRepository implements SusWalletRepository {
   String? avatarPath;
 
   UserProfile get _user => UserProfile.fromJson({
-        ...userJson(fullName: fullName),
-        'phone': phone,
-        'avatar_path': avatarPath,
-      });
+    ...userJson(fullName: fullName),
+    'phone': phone,
+    'avatar_path': avatarPath,
+  });
 
-  WalletBundle get _wallets =>
-      WalletBundle.fromJson(walletsJson(
-        main: _api(mainBalance),
-        shuttle: _api(shuttleBalance),
-      ));
+  WalletBundle get _wallets => WalletBundle.fromJson(walletsJson(
+    main: _api(mainBalance),
+    shuttle: _api(shuttleBalance),
+  ));
 
   Map<String, dynamic> _walletsJson() =>
       walletsJson(main: _api(mainBalance), shuttle: _api(shuttleBalance));
@@ -160,13 +163,13 @@ class FakeRepository implements SusWalletRepository {
 
   @override
   Future<PaymentCard> updatePaymentCard(
-    String id, {
-    String? nickname,
-    String? brand,
-    String? lastFour,
-    String? expiry,
-    bool? isDefault,
-  }) async {
+      String id, {
+        String? nickname,
+        String? brand,
+        String? lastFour,
+        String? expiry,
+        bool? isDefault,
+      }) async {
     final card = _cardById(id);
     cards[cards.indexOf(card)] = PaymentCard.fromJson(paymentCardJson(
       id: id,
@@ -193,12 +196,12 @@ class FakeRepository implements SusWalletRepository {
 
   PaymentCard _cardById(String id) => cards.firstWhere(
         (card) => card.id == id,
-        orElse: () => throw const ApiException(
-          message: 'Saved payment card was not found.',
-          statusCode: 404,
-          errorCode: 'PAYMENT_CARD_NOT_FOUND',
-        ),
-      );
+    orElse: () => throw const ApiException(
+      message: 'Saved payment card was not found.',
+      statusCode: 404,
+      errorCode: 'PAYMENT_CARD_NOT_FOUND',
+    ),
+  );
 
   void _setDefault(String id) {
     for (var i = 0; i < cards.length; i++) {
@@ -225,6 +228,7 @@ class FakeRepository implements SusWalletRepository {
 
   @override
   Future<TransactionListData> transactions({String wallet = 'ALL'}) async {
+    if (transactionsError case final error?) throw error;
     final allItems = [
       transactionJson(
         id: 'tx-shuttle',
@@ -376,6 +380,7 @@ Future<FakeRepository> pumpApp(
     WidgetTester tester, {
       Map<String, Object> prefs = const {},
       FakeRepository? repository,
+      List<Override> overrides = const [],
       bool settle = true,
     }) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -392,6 +397,7 @@ Future<FakeRepository> pumpApp(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPrefs),
         repositoryProvider.overrideWithValue(repository),
+        ...overrides,
       ],
       child: const SusWalletApp(useGoogleFonts: false),
     ),
