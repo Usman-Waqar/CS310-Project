@@ -13,12 +13,22 @@ import 'transaction_card.dart';
 class TransactionsScreen extends ConsumerWidget {
   const TransactionsScreen({super.key});
 
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    try {
+      ref.invalidate(transactionsListProvider);
+      await ref.read(transactionsListProvider.future);
+    } catch (error) {
+      if (context.mounted) {
+        showAppSnack(context, describeError(error), error: true);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final selectedFilter = ref.watch(transactionFilterProvider);
     final transactionsAsync = ref.watch(transactionsListProvider);
-    final dismissedIds = ref.watch(dismissedTransactionsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,39 +45,29 @@ class TransactionsScreen extends ConsumerWidget {
             ),
           ),
         ),
+        if (transactionsAsync.isLoading && transactionsAsync.hasValue)
+          const LinearProgressIndicator(minHeight: 3),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(transactionsListProvider);
-              await ref.read(transactionsListProvider.future).catchError(
-                    (_) => const TransactionListData.empty(),
-              );
-            },
+            onRefresh: () => _refresh(context, ref),
             child: transactionsAsync.when(
               skipLoadingOnReload: true,
+              skipError: true,
               data: (data) {
-                final visibleTransactions = data.transactions
-                    .where((tx) => !dismissedIds.contains(tx.id))
-                    .toList();
-
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                   children: [
                     _MonthlySummaryCard(summary: data.summary),
                     const SizedBox(height: 18),
-                    if (visibleTransactions.isEmpty)
+                    if (data.transactions.isEmpty)
                       const AppCard(
                         child: AsyncSectionMessage(
                           message: 'No transactions found for this wallet.',
                         ),
                       )
                     else
-                      ..._buildGroupedSections(
-                        context,
-                        ref,
-                        visibleTransactions,
-                      ),
+                      ..._buildGroupedSections(context, data.transactions),
                   ],
                 );
               },
@@ -99,7 +99,6 @@ class TransactionsScreen extends ConsumerWidget {
 
   List<Widget> _buildGroupedSections(
       BuildContext context,
-      WidgetRef ref,
       List<LedgerTransaction> transactions,
       ) {
     final palette = context.palette;
@@ -128,29 +127,7 @@ class TransactionsScreen extends ConsumerWidget {
       );
 
       for (final tx in items) {
-        widgets.add(
-          TransactionCard(
-            transaction: tx,
-            onRemove: () {
-              ref.read(dismissedTransactionsProvider.notifier).remove(tx.id);
-              final messenger = ScaffoldMessenger.maybeOf(context);
-              messenger
-                ?..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text('Removed "${tx.title}" from list'),
-                    action: SnackBarAction(
-                      label: 'Undo',
-                      textColor: AppColors.shuttle,
-                      onPressed: () => ref
-                          .read(dismissedTransactionsProvider.notifier)
-                          .restore(tx.id),
-                    ),
-                  ),
-                );
-            },
-          ),
-        );
+        widgets.add(TransactionCard(transaction: tx));
       }
       widgets.add(const SizedBox(height: 6));
     });

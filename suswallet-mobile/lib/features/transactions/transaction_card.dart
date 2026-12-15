@@ -5,17 +5,14 @@ import '../../core/theme/service_style.dart';
 import '../../core/utils/date_labels.dart';
 import '../../models/transaction.dart';
 
-/// Displays a single [LedgerTransaction] inside a Material [Card] with a
-/// working remove action (supports both tap-to-remove and swipe-to-dismiss).
+/// Displays a single read-only [LedgerTransaction] inside a Material [Card].
 class TransactionCard extends StatelessWidget {
   const TransactionCard({
     super.key,
     required this.transaction,
-    required this.onRemove,
   });
 
   final LedgerTransaction transaction;
-  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -40,110 +37,81 @@ class TransactionCard extends StatelessWidget {
       DateLabels.time(tx.createdAt),
     ].join(' · ');
 
-    return Dismissible(
-      key: ValueKey('tx_card_${tx.id}'),
-      direction: DismissDirection.endToStart,
-      onDismissed: (_) => onRemove(),
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        alignment: Alignment.centerRight,
-        decoration: BoxDecoration(
-          color: palette.dangerSoft,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Icon(
-          Icons.delete_outline_rounded,
-          color: AppColors.danger,
-        ),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: palette.divider),
       ),
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        elevation: 0,
-        color: palette.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: palette.divider),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 22),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tx.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.textPrimary,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      detailLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.textMuted,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tx.amountFormatted,
+                    tx.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: tx.isRefunded ? palette.textMuted : amountColor,
+                      color: palette.textPrimary,
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
-                      decoration:
-                      tx.isRefunded ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  if (tx.isRefunded)
-                    Text(
-                      'Refunded',
-                      style: TextStyle(
-                        color: palette.textMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detailLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.textMuted,
+                      fontSize: 12.5,
                     ),
+                  ),
                 ],
               ),
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: onRemove,
-                tooltip: 'Remove transaction',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: palette.textSubtle,
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  tx.amountFormatted,
+                  style: TextStyle(
+                    color: tx.isRefunded ? palette.textMuted : amountColor,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    decoration:
+                    tx.isRefunded ? TextDecoration.lineThrough : null,
+                  ),
                 ),
-              ),
-            ],
-          ),
+                if (tx.isRefunded)
+                  Text(
+                    'Refunded',
+                    style: TextStyle(
+                      color: palette.textMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );

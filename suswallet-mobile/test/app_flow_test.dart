@@ -95,7 +95,7 @@ void main() {
         expect(find.text('₺1.200,00'), findsOneWidget);
       });
 
-  testWidgets('Transactions tab filters, shows summary, and removes cards',
+  testWidgets('Transactions tab filters, shows summary, and is read-only',
           (tester) async {
         await pumpApp(tester, prefs: {'suswallet.auth_token': 'saved-token'});
 
@@ -106,17 +106,14 @@ void main() {
         expect(find.text('Deposited this month'), findsOneWidget);
         expect(find.text('+₺500,00'), findsWidgets);
         expect(find.text('Card deposit'), findsOneWidget);
+        expect(find.byTooltip('Remove transaction'), findsNothing);
 
         // Filter by Shuttle hides Main deposit.
         await tester.tap(find.text('Shuttle').last);
         await tester.pumpAndSettle();
         expect(find.text('Card deposit'), findsNothing);
         expect(find.text('Shuttle fare'), findsWidgets);
-
-        // Remove button removes the transaction Card from the list.
-        await tester.tap(find.byTooltip('Remove transaction').first);
-        await tester.pumpAndSettle();
-        expect(find.text('No transactions found for this wallet.'), findsOneWidget);
+        expect(find.byTooltip('Remove transaction'), findsNothing);
       });
 
   testWidgets('Settings tab navigates to Profile, Edit profile, and Security',
@@ -159,62 +156,62 @@ void main() {
       });
 
   testWidgets('Simulation tools: typed amount, ₺1 arrows, tap and refund',
-      (tester) async {
-    final repository =
+          (tester) async {
+        final repository =
         await pumpApp(tester, prefs: {'suswallet.auth_token': 'saved-token'});
 
-    await tester.tap(find.text('Simulation tools'));
-    await tester.pumpAndSettle();
+        await tester.tap(find.text('Simulation tools'));
+        await tester.pumpAndSettle();
 
-    final amountField = find.descendant(
-      of: find.byType(SimulationToolsCard),
-      matching: find.byType(TextField),
-    );
-    String amountText() =>
-        tester.widget<TextField>(amountField).controller!.text;
+        final amountField = find.descendant(
+          of: find.byType(SimulationToolsCard),
+          matching: find.byType(TextField),
+        );
+        String amountText() =>
+            tester.widget<TextField>(amountField).controller!.text;
 
-    // Starts at the Shuttle vendor's default fare.
-    expect(amountText(), '21,50');
+        // Starts at the Shuttle vendor's default fare.
+        expect(amountText(), '21,50');
 
-    // Arrows change the amount by ₺1.
-    await tester.ensureVisible(find.byTooltip('Increase by ₺1'));
-    await tester.tap(find.byTooltip('Increase by ₺1'));
-    await tester.pump();
-    expect(amountText(), '22,50');
-    await tester.tap(find.byTooltip('Decrease by ₺1'));
-    await tester.tap(find.byTooltip('Decrease by ₺1'));
-    await tester.pump();
-    expect(amountText(), '20,50');
+        // Arrows change the amount by ₺1.
+        await tester.ensureVisible(find.byTooltip('Increase by ₺1'));
+        await tester.tap(find.byTooltip('Increase by ₺1'));
+        await tester.pump();
+        expect(amountText(), '22,50');
+        await tester.tap(find.byTooltip('Decrease by ₺1'));
+        await tester.tap(find.byTooltip('Decrease by ₺1'));
+        await tester.pump();
+        expect(amountText(), '20,50');
 
-    // Only numbers are accepted when typing.
-    await tester.enterText(amountField, '12a');
-    await tester.pump();
-    expect(amountText(), '20,50');
+        // Only numbers are accepted when typing.
+        await tester.enterText(amountField, '12a');
+        await tester.pump();
+        expect(amountText(), '20,50');
 
-    // Over the backend limit: inline error and Tap card disabled.
-    await tester.enterText(amountField, '6000');
-    await tester.pump();
-    expect(find.text('A single tap can be at most ₺5.000.'), findsOneWidget);
-    final tapButton = find.widgetWithText(FilledButton, 'Tap card');
-    expect(tester.widget<FilledButton>(tapButton).onPressed, isNull);
+        // Over the backend limit: inline error and Tap card disabled.
+        await tester.enterText(amountField, '6000');
+        await tester.pump();
+        expect(find.text('A single tap can be at most ₺5.000.'), findsOneWidget);
+        final tapButton = find.widgetWithText(FilledButton, 'Tap card');
+        expect(tester.widget<FilledButton>(tapButton).onPressed, isNull);
 
-    // Any typed amount can be charged; arrows continue from it.
-    await tester.enterText(amountField, '37,25');
-    await tester.pump();
-    await tester.tap(find.byTooltip('Increase by ₺1'));
-    await tester.pump();
-    expect(amountText(), '38,25');
+        // Any typed amount can be charged; arrows continue from it.
+        await tester.enterText(amountField, '37,25');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Increase by ₺1'));
+        await tester.pump();
+        expect(amountText(), '38,25');
 
-    await tester.ensureVisible(tapButton);
-    await tester.tap(tapButton);
-    await tester.pumpAndSettle();
-    expect(repository.taps, [('SHUTTLE', 3825)]);
-    expect(find.text('₺47,25'), findsWidgets); // 85,50 - 38,25
+        await tester.ensureVisible(tapButton);
+        await tester.tap(tapButton);
+        await tester.pumpAndSettle();
+        expect(repository.taps, [('SHUTTLE', 3825)]);
+        expect(find.text('₺47,25'), findsWidgets); // 85,50 - 38,25
 
-    await tester.ensureVisible(find.text('Refund last tap'));
-    await tester.tap(find.text('Refund last tap'));
-    await tester.pumpAndSettle();
-    expect(repository.refunds, 1);
-    expect(find.text('₺85,50'), findsWidgets);
-  });
+        await tester.ensureVisible(find.text('Refund last tap'));
+        await tester.tap(find.text('Refund last tap'));
+        await tester.pumpAndSettle();
+        expect(repository.refunds, 1);
+        expect(find.text('₺85,50'), findsWidgets);
+      });
 }
