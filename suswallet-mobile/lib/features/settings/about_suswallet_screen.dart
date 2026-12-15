@@ -8,15 +8,17 @@ class AboutSusWalletScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final navyAccent = palette.isDark ? AppColors.primary : AppColors.navy;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ColoredBox(
-              color: AppColors.navy,
-              child: PageHeader(
+            ColoredBox(
+              color: palette.headerBackground,
+              child: const PageHeader(
                 title: 'About SUSWallet',
                 subtitle: 'Unified Campus Multi-Service Wallet',
                 showBack: true,
@@ -37,24 +39,24 @@ class AboutSusWalletScreen extends StatelessWidget {
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: AppColors.primarySoft,
+                                color: palette.primarySoft,
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.credit_card_outlined,
-                                color: AppColors.navy,
+                                color: navyAccent,
                                 size: 26,
                               ),
                             ),
                             const SizedBox(width: 14),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     'SUSWallet Mobile',
                                     style: TextStyle(
-                                      color: AppColors.textPrimary,
+                                      color: palette.textPrimary,
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -62,7 +64,7 @@ class AboutSusWalletScreen extends StatelessWidget {
                                   Text(
                                     'Version 1.0.0 · CS310 Group 22',
                                     style: TextStyle(
-                                      color: AppColors.textMuted,
+                                      color: palette.textMuted,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -72,10 +74,10 @@ class AboutSusWalletScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'SUSWallet provides Sabancı University students with a single platform to deposit funds, allocate balances across Shuttle, Cafeteria, and Printing wallets, and monitor campus card transactions.',
                           style: TextStyle(
-                            color: AppColors.textMuted,
+                            color: palette.textMuted,
                             fontSize: 13.5,
                             height: 1.45,
                           ),

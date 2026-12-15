@@ -31,6 +31,7 @@ class SheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,8 +49,8 @@ class SheetHeader extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: AppColors.textMuted,
+                style: TextStyle(
+                  color: palette.textMuted,
                   fontSize: 14,
                 ),
               ),
@@ -60,8 +61,8 @@ class SheetHeader extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           tooltip: 'Close',
           style: IconButton.styleFrom(
-            backgroundColor: AppColors.field,
-            foregroundColor: AppColors.navy,
+            backgroundColor: palette.field,
+            foregroundColor: palette.textPrimary,
           ),
           icon: const Icon(Icons.close),
         ),
@@ -107,10 +108,11 @@ class _AmountInputFieldState extends State<AmountInputField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final amountStyle = TextStyle(
       fontSize: widget.fontSize,
       fontWeight: FontWeight.w700,
-      color: AppColors.navy,
+      color: palette.textPrimary,
     );
 
     return GestureDetector(
@@ -138,7 +140,7 @@ class _AmountInputFieldState extends State<AmountInputField> {
                   enabled: widget.enabled,
                   onChanged: widget.onChanged,
                   keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [_AmountInputFormatter()],
                   cursorColor: widget.accent,
                   style: amountStyle,
@@ -147,7 +149,7 @@ class _AmountInputFieldState extends State<AmountInputField> {
                   decoration: InputDecoration(
                     hintText: '0,00',
                     hintStyle: amountStyle.copyWith(
-                      color: AppColors.textSubtle,
+                      color: palette.textSubtle,
                     ),
                     filled: false,
                     isDense: true,
@@ -174,9 +176,9 @@ class _AmountInputFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
+      TextEditingValue oldValue,
+      TextEditingValue newValue,
+      ) {
     return _pattern.hasMatch(newValue.text) ? newValue : oldValue;
   }
 }
@@ -198,11 +200,12 @@ class QuickAmountChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? selectedColor : AppColors.field,
+        color: selected ? selectedColor : palette.field,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -213,7 +216,7 @@ class QuickAmountChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : AppColors.navy,
+                color: selected ? Colors.white : palette.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
               ),
@@ -243,7 +246,7 @@ class SummaryLine extends StatelessWidget {
     final style = TextStyle(
       fontSize: emphasized ? 16.5 : 16,
       fontWeight: emphasized ? FontWeight.w700 : FontWeight.w400,
-      color: AppColors.navy,
+      color: context.palette.textPrimary,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),

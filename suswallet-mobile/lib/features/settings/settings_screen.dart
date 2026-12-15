@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/user_profile.dart';
 import '../../state/payment_cards_provider.dart';
 import '../../state/session_controller.dart';
+import '../../state/theme_mode_provider.dart';
 import '../../widgets/common.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -25,8 +26,11 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
     final cardsCount = ref.watch(paymentCardsProvider).value?.length ?? 0;
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final navyAccent = palette.isDark ? AppColors.primary : AppColors.navy;
 
     return SingleChildScrollView(
       child: Column(
@@ -45,7 +49,7 @@ class SettingsScreen extends ConsumerWidget {
                     title: 'Profile',
                     onTap: onOpenProfile ?? () {},
                   ),
-                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  Divider(height: 1, indent: 64, color: palette.divider),
                   _SettingsMenuTile(
                     icon: Icons.credit_card_outlined,
                     iconColor: AppColors.primary,
@@ -53,7 +57,7 @@ class SettingsScreen extends ConsumerWidget {
                     trailing: cardsCount > 0 ? _CountBadge(cardsCount) : null,
                     onTap: onOpenSavedCards ?? () {},
                   ),
-                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  Divider(height: 1, indent: 64, color: palette.divider),
                   _SettingsMenuTile(
                     icon: Icons.verified_user_outlined,
                     iconColor: AppColors.success,
@@ -64,21 +68,38 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     onTap: onOpenSecurity ?? () {},
                   ),
-                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  Divider(height: 1, indent: 64, color: palette.divider),
+                  _SettingsMenuTile(
+                    icon: isDark
+                        ? Icons.dark_mode_outlined
+                        : Icons.light_mode_outlined,
+                    iconColor: navyAccent,
+                    title: 'Dark Mode',
+                    showChevron: false,
+                    trailing: Switch.adaptive(
+                      value: isDark,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (value) => ref
+                          .read(themeModeProvider.notifier)
+                          .setDarkMode(value),
+                    ),
+                    onTap: () => ref.read(themeModeProvider.notifier).toggle(),
+                  ),
+                  Divider(height: 1, indent: 64, color: palette.divider),
                   _SettingsMenuTile(
                     icon: Icons.description_outlined,
-                    iconColor: AppColors.navy,
+                    iconColor: navyAccent,
                     title: 'Terms & Conditions',
                     onTap: onOpenTerms ?? () {},
                   ),
-                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  Divider(height: 1, indent: 64, color: palette.divider),
                   _SettingsMenuTile(
                     icon: Icons.info_outline_rounded,
-                    iconColor: AppColors.navy,
+                    iconColor: navyAccent,
                     title: 'About SUSWallet',
                     onTap: onOpenAbout ?? () {},
                   ),
-                  const Divider(height: 1, indent: 64, color: AppColors.divider),
+                  Divider(height: 1, indent: 64, color: palette.divider),
                   _SettingsMenuTile(
                     icon: Icons.logout_rounded,
                     iconColor: AppColors.danger,
@@ -139,7 +160,7 @@ class _SettingsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Container(
-      color: AppColors.navy,
+      color: context.palette.headerBackground,
       padding: EdgeInsets.fromLTRB(24, top + 20, 24, 28),
       child: Row(
         children: [
@@ -203,7 +224,7 @@ class _SettingsMenuTile extends StatelessWidget {
     required this.iconColor,
     required this.title,
     required this.onTap,
-    this.titleColor = AppColors.textPrimary,
+    this.titleColor,
     this.trailing,
     this.showChevron = true,
   });
@@ -211,13 +232,14 @@ class _SettingsMenuTile extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String title;
-  final Color titleColor;
+  final Color? titleColor;
   final Widget? trailing;
   final bool showChevron;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -239,7 +261,7 @@ class _SettingsMenuTile extends StatelessWidget {
               child: Text(
                 title,
                 style: TextStyle(
-                  color: titleColor,
+                  color: titleColor ?? palette.textPrimary,
                   fontSize: 15.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -247,12 +269,12 @@ class _SettingsMenuTile extends StatelessWidget {
             ),
             if (trailing != null) ...[
               trailing!,
-              const SizedBox(width: 8),
+              if (showChevron) const SizedBox(width: 8),
             ],
             if (showChevron)
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: AppColors.textSubtle,
+                color: palette.textSubtle,
                 size: 22,
               ),
           ],
@@ -272,7 +294,7 @@ class _CountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: context.palette.primarySoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
@@ -295,10 +317,11 @@ class _ActiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: active ? AppColors.successSoft : AppColors.dangerSoft,
+        color: active ? palette.successSoft : palette.dangerSoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(

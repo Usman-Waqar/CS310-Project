@@ -10,6 +10,7 @@ import 'features/auth/login_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'models/user_profile.dart';
 import 'state/session_controller.dart';
+import 'state/theme_mode_provider.dart';
 
 class SusWalletApp extends ConsumerStatefulWidget {
   const SusWalletApp({super.key, this.useGoogleFonts = true});
@@ -28,9 +29,9 @@ class _SusWalletAppState extends ConsumerState<SusWalletApp> {
   /// When the student is signed out for any reason, closes every page, sheet
   /// and dialog above Login, then says why.
   void _onSessionChanged(
-    AsyncValue<UserProfile?>? previous,
-    AsyncValue<UserProfile?> next,
-  ) {
+      AsyncValue<UserProfile?>? previous,
+      AsyncValue<UserProfile?> next,
+      ) {
     if (previous?.value == null || next.value != null) return;
 
     final reason = ref.read(sessionProvider.notifier).takeEndReason();
@@ -39,9 +40,9 @@ class _SusWalletAppState extends ConsumerState<SusWalletApp> {
       final message = switch (reason) {
         SessionEndReason.loggedOut => 'Logged out successfully.',
         SessionEndReason.expired =>
-          'Your session expired. Please log in again.',
+        'Your session expired. Please log in again.',
         SessionEndReason.inactive =>
-          'Your SUCard account is currently inactive.',
+        'Your SUCard account is currently inactive.',
         null => null,
       };
       if (message == null) return;
@@ -51,9 +52,8 @@ class _SusWalletAppState extends ConsumerState<SusWalletApp> {
         ..showSnackBar(
           SnackBar(
             content: Text(message),
-            backgroundColor: reason == SessionEndReason.loggedOut
-                ? AppColors.navy
-                : AppColors.danger,
+            backgroundColor:
+            reason == SessionEndReason.loggedOut ? null : AppColors.danger,
           ),
         );
     });
@@ -69,6 +69,8 @@ class _SusWalletAppState extends ConsumerState<SusWalletApp> {
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light(useGoogleFonts: widget.useGoogleFonts),
+      darkTheme: AppTheme.dark(useGoogleFonts: widget.useGoogleFonts),
+      themeMode: ref.watch(themeModeProvider),
       home: const SessionGate(),
     );
   }
@@ -102,9 +104,9 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: AppColors.navy,
-      body: Center(
+    return Scaffold(
+      backgroundColor: context.palette.headerBackground,
+      body: const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -134,7 +136,7 @@ class _StartupErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: context.palette.headerBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(32),

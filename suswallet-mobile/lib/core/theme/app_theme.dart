@@ -8,30 +8,43 @@ class AppTheme {
   AppTheme._();
 
   /// [useGoogleFonts] is disabled in widget tests, which have no network.
-  static ThemeData light({bool useGoogleFonts = true}) {
+  static ThemeData light({bool useGoogleFonts = true}) =>
+      _build(AppPalette.light, useGoogleFonts: useGoogleFonts);
+
+  static ThemeData dark({bool useGoogleFonts = true}) =>
+      _build(AppPalette.dark, useGoogleFonts: useGoogleFonts);
+
+  static ThemeData _build(
+      AppPalette palette, {
+        required bool useGoogleFonts,
+      }) {
+    final brightness = palette.isDark ? Brightness.dark : Brightness.light;
     final base = ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
+        brightness: brightness,
         primary: AppColors.primary,
         secondary: AppColors.navy,
-        surface: AppColors.surface,
+        surface: palette.surface,
         error: AppColors.danger,
       ),
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: palette.background,
+      extensions: [palette],
     );
 
     final textTheme = (useGoogleFonts
-            ? GoogleFonts.poppinsTextTheme(base.textTheme)
-            : base.textTheme)
+        ? GoogleFonts.poppinsTextTheme(base.textTheme)
+        : base.textTheme)
         .apply(
-      bodyColor: AppColors.textPrimary,
-      displayColor: AppColors.textPrimary,
+      bodyColor: palette.textPrimary,
+      displayColor: palette.textPrimary,
     );
 
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppColors.fieldBorder),
+      borderSide: BorderSide(color: palette.fieldBorder),
     );
 
     return base.copyWith(
@@ -41,12 +54,12 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.field,
+        fillColor: palette.field,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        hintStyle: const TextStyle(color: AppColors.textSubtle),
-        prefixIconColor: AppColors.textMuted,
-        suffixIconColor: AppColors.textMuted,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        hintStyle: TextStyle(color: palette.textSubtle),
+        prefixIconColor: palette.textMuted,
+        suffixIconColor: palette.textMuted,
         border: fieldBorder,
         enabledBorder: fieldBorder,
         disabledBorder: fieldBorder,
@@ -64,8 +77,10 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.textSubtle,
-          disabledForegroundColor: Colors.white,
+          disabledBackgroundColor:
+          palette.isDark ? const Color(0xFF24324D) : AppColors.textSubtle,
+          disabledForegroundColor:
+          palette.isDark ? palette.textSubtle : Colors.white,
           minimumSize: const Size.fromHeight(54),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -97,26 +112,61 @@ class AppTheme {
           ),
         ),
       ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: palette.field,
+        selectedColor: AppColors.primary,
+        disabledColor: palette.field,
+        side: BorderSide(color: palette.fieldBorder),
+        labelStyle: textTheme.bodyMedium?.copyWith(
+          color: palette.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: textTheme.bodyMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+        checkmarkColor: Colors.white,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.primary;
+            }
+            return palette.field;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return Colors.white;
+            }
+            return palette.textPrimary;
+          }),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: palette.fieldBorder),
+          ),
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.navy,
+        backgroundColor:
+        palette.isDark ? const Color(0xFF1E2D4A) : AppColors.navy,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.surface,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.surface,
         showDragHandle: true,
-        dragHandleColor: AppColors.fieldBorder,
-        shape: RoundedRectangleBorder(
+        dragHandleColor: palette.fieldBorder,
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: palette.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: AppColors.primary),
+      const ProgressIndicatorThemeData(color: AppColors.primary),
     );
   }
 }

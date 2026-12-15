@@ -82,14 +82,13 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ColoredBox(
-              color: AppColors.navy,
-              child: PageHeader(
+            ColoredBox(
+              color: context.palette.headerBackground,
+              child: const PageHeader(
                 title: 'Change password',
                 subtitle: 'Choose a strong password of at least 8 characters',
                 showBack: true,

@@ -11,21 +11,22 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
-    final phoneDisplay = (user?.maskedPhone != null && user!.maskedPhone!.isNotEmpty)
+    final phoneDisplay =
+    (user?.maskedPhone != null && user!.maskedPhone!.isNotEmpty)
         ? user.maskedPhone!
         : (user?.phone != null && user!.phone!.isNotEmpty)
         ? user.phone!
         : 'Not set';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ColoredBox(
-              color: AppColors.navy,
+              color: palette.headerBackground,
               child: PageHeader(
                 title: 'Profile',
                 showBack: true,
@@ -73,17 +74,17 @@ class ProfileScreen extends ConsumerWidget {
                           label: 'Student ID',
                           value: user?.studentId ?? '00000',
                         ),
-                        const Divider(height: 1, color: AppColors.divider),
+                        Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(
                           label: 'SU username',
                           value: user?.suUsername ?? 'username',
                         ),
-                        const Divider(height: 1, color: AppColors.divider),
+                        Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(
                           label: 'University email',
                           value: user?.email ?? 'username@sabanciuniv.edu',
                         ),
-                        const Divider(height: 1, color: AppColors.divider),
+                        Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(
                           label: 'Phone',
                           value: phoneDisplay,
@@ -124,6 +125,7 @@ class _ProfileDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
@@ -135,8 +137,8 @@ class _ProfileDetailRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
+                  style: TextStyle(
+                    color: palette.textMuted,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                   ),
@@ -144,8 +146,8 @@ class _ProfileDetailRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: palette.textPrimary,
                     fontSize: 15.5,
                     fontWeight: FontWeight.w600,
                   ),

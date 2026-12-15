@@ -19,6 +19,7 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final tx = transaction;
     final style = ServiceStyle.of(tx.vendorCode);
 
@@ -30,7 +31,7 @@ class TransactionCard extends StatelessWidget {
 
     final amountColor = switch (tx.sign) {
       '+' => AppColors.success,
-      '-' => AppColors.navy,
+      '-' => palette.textPrimary,
       _ => AppColors.primary,
     };
 
@@ -48,7 +49,7 @@ class TransactionCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerRight,
         decoration: BoxDecoration(
-          color: AppColors.dangerSoft,
+          color: palette.dangerSoft,
           borderRadius: BorderRadius.circular(18),
         ),
         child: const Icon(
@@ -59,10 +60,10 @@ class TransactionCard extends StatelessWidget {
       child: Card(
         margin: const EdgeInsets.only(bottom: 10),
         elevation: 0,
-        color: AppColors.surface,
+        color: palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: AppColors.divider),
+          side: BorderSide(color: palette.divider),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -86,8 +87,8 @@ class TransactionCard extends StatelessWidget {
                       tx.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: palette.textPrimary,
                         fontSize: 15.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -97,8 +98,8 @@ class TransactionCard extends StatelessWidget {
                       detailLine,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
+                      style: TextStyle(
+                        color: palette.textMuted,
                         fontSize: 12.5,
                       ),
                     ),
@@ -112,7 +113,7 @@ class TransactionCard extends StatelessWidget {
                   Text(
                     tx.amountFormatted,
                     style: TextStyle(
-                      color: tx.isRefunded ? AppColors.textMuted : amountColor,
+                      color: tx.isRefunded ? palette.textMuted : amountColor,
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       decoration:
@@ -120,10 +121,10 @@ class TransactionCard extends StatelessWidget {
                     ),
                   ),
                   if (tx.isRefunded)
-                    const Text(
+                    Text(
                       'Refunded',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: palette.textMuted,
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                       ),
@@ -135,10 +136,10 @@ class TransactionCard extends StatelessWidget {
                 onPressed: onRemove,
                 tooltip: 'Remove transaction',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
+                icon: Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: AppColors.textSubtle,
+                  color: palette.textSubtle,
                 ),
               ),
             ],

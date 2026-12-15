@@ -13,7 +13,7 @@ Future<void> showTopUpSheet(BuildContext context, String vendorCode) async {
   final messenger = ScaffoldMessenger.of(context);
   final message = await showAmountSheet<String>(
     context,
-    (_) => TopUpSheet(vendorCode: vendorCode),
+        (_) => TopUpSheet(vendorCode: vendorCode),
   );
   if (message != null) {
     messenger
@@ -84,10 +84,10 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
     });
     try {
       final result = await ref.read(ledgerActionsProvider).allocate(
-            widget.vendorCode,
-            amount,
-            idempotencyKey: _idempotencyKey!,
-          );
+        widget.vendorCode,
+        amount,
+        idempotencyKey: _idempotencyKey!,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(
         'Moved ${Money.format(result.transaction.amount)} to ${_style.label}',
@@ -103,6 +103,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final wallets = ref.watch(walletsProvider).value;
     final available = wallets?.mainBalance ?? 0;
     final serviceBalance = wallets?.serviceFor(widget.vendorCode)?.balance ?? 0;
@@ -132,7 +133,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
         Text(
           '${style.label} balance ${Money.format(serviceBalance)}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+          style: TextStyle(color: palette.textMuted, fontSize: 14),
         ),
         const SizedBox(height: 16),
         Row(
@@ -165,7 +166,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           label: 'Main Wallet after',
           value: Money.format(available - (valid ? amount : 0)),
         ),
-        const Divider(height: 1, color: AppColors.divider),
+        Divider(height: 1, color: palette.divider),
         SummaryLine(
           label: '${style.label} after',
           value: Money.format(serviceBalance + (valid ? amount : 0)),
@@ -174,9 +175,9 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
         const SizedBox(height: 8),
         Text(
           'Funds become locked to ${style.label} and can\'t be moved to '
-          'another service.',
+              'another service.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+          style: TextStyle(color: palette.textMuted, fontSize: 13.5),
         ),
         const SizedBox(height: 18),
         FilledButton(
@@ -184,13 +185,13 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
           style: FilledButton.styleFrom(backgroundColor: style.color),
           child: _submitting
               ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2.5,
-                  ),
-                )
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              color: Colors.white,
+              strokeWidth: 2.5,
+            ),
+          )
               : Text('Top up ${style.label}'),
         ),
       ],

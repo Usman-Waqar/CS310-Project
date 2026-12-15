@@ -9,25 +9,24 @@ class TermsConditionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ColoredBox(
-              color: AppColors.navy,
-              child: PageHeader(
+            ColoredBox(
+              color: context.palette.headerBackground,
+              child: const PageHeader(
                 title: 'Terms & Conditions',
                 subtitle: 'SUSWallet campus wallet usage rules',
                 showBack: true,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
               child: AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     _SectionBlock(
                       heading: '1. University Account Eligibility',
                       body:
@@ -64,13 +63,14 @@ class _SectionBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           heading,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: palette.textPrimary,
             fontSize: 15.5,
             fontWeight: FontWeight.w700,
           ),
@@ -78,8 +78,8 @@ class _SectionBlock extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           body,
-          style: const TextStyle(
-            color: AppColors.textMuted,
+          style: TextStyle(
+            color: palette.textMuted,
             fontSize: 13.5,
             height: 1.45,
           ),

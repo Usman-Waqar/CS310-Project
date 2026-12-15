@@ -71,10 +71,10 @@ class _BottomBar extends StatelessWidget {
   static const _items = [
     (ShellTab.home, Icons.home_outlined, Icons.home_rounded, 'Home'),
     (
-      ShellTab.services,
-      Icons.credit_card_outlined,
-      Icons.credit_card,
-      'Services',
+    ShellTab.services,
+    Icons.credit_card_outlined,
+    Icons.credit_card,
+    'Services',
     ),
     (ShellTab.transactions, Icons.repeat, Icons.repeat, 'Transactions'),
     (ShellTab.settings, Icons.settings_outlined, Icons.settings, 'Settings'),
@@ -82,11 +82,12 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: palette.surface,
         boxShadow: [
-          BoxShadow(color: Color(0x120A2467), blurRadius: 12),
+          BoxShadow(color: palette.cardShadowColor, blurRadius: 12),
         ],
       ),
       child: SafeArea(
@@ -127,7 +128,7 @@ class _BottomBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.textMuted;
+    final color = selected ? AppColors.primary : context.palette.textMuted;
     return Semantics(
       selected: selected,
       button: true,

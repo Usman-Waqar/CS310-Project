@@ -11,19 +11,19 @@ class SUCardSecurityScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
     final holderName = (user?.fullName ?? 'CARDHOLDER NAME').toUpperCase();
     final isActive = user?.isActive ?? true;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ColoredBox(
-              color: AppColors.navy,
-              child: PageHeader(
+            ColoredBox(
+              color: palette.headerBackground,
+              child: const PageHeader(
                 title: 'SUCard & Security',
                 showBack: true,
               ),
@@ -62,7 +62,7 @@ class SUCardSecurityScreen extends ConsumerWidget {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: AppColors.primarySoft,
+                                color: palette.primarySoft,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Icon(
@@ -72,19 +72,19 @@ class SUCardSecurityScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 14),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Change password',
                                 style: TextStyle(
-                                  color: AppColors.textPrimary,
+                                  color: palette.textPrimary,
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right_rounded,
-                              color: AppColors.textSubtle,
+                              color: palette.textSubtle,
                               size: 22,
                             ),
                           ],
@@ -135,11 +135,11 @@ class _VirtualSUCard extends StatelessWidget {
             Color(0xFF2F87E8),
           ],
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x260A2467),
+            color: context.palette.cardShadowColor,
             blurRadius: 18,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
