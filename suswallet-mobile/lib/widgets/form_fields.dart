@@ -14,8 +14,8 @@ class FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
-          color: AppColors.textPrimary,
+        style: TextStyle(
+          color: context.palette.textPrimary,
           fontSize: 14.5,
           fontWeight: FontWeight.w500,
         ),

@@ -127,7 +127,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
       showAppSnack(
         context,
         'Card tapped: ${result.transaction.amountFormatted} '
-        'from ${_service.label}',
+            'from ${_service.label}',
       );
     } catch (error) {
       // A rejected request (4xx) is final, so the next try gets a new key.
@@ -162,9 +162,11 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     ref.listen(
       walletsProvider,
-      (previous, next) => _syncDefaultFare(previous?.value, next.value),
+          (previous, next) => _syncDefaultFare(previous?.value, next.value),
     );
 
     return AppCard(
@@ -181,8 +183,8 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                   Container(
                     width: 48,
                     height: 48,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primarySoft,
+                    decoration: BoxDecoration(
+                      color: palette.primarySoft,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -191,11 +193,11 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Simulation tools',
                           style: TextStyle(
                             fontSize: 17,
@@ -205,7 +207,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                         Text(
                           'Test card taps and refunds',
                           style: TextStyle(
-                            color: AppColors.textMuted,
+                            color: palette.textMuted,
                             fontSize: 13.5,
                           ),
                         ),
@@ -215,9 +217,9 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                   AnimatedRotation(
                     turns: _expanded ? 0.5 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textMuted,
+                      color: palette.textMuted,
                       size: 28,
                     ),
                   ),
@@ -230,7 +232,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
             curve: Curves.easeOut,
             alignment: Alignment.topCenter,
             child: _expanded
-                ? _buildPanel()
+                ? _buildPanel(palette)
                 : const SizedBox(width: double.infinity),
           ),
         ],
@@ -238,7 +240,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
     );
   }
 
-  Widget _buildPanel() {
+  Widget _buildPanel(AppPalette palette) {
     final balance = ref
         .watch(walletsProvider)
         .value
@@ -249,7 +251,7 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
 
     return Column(
       children: [
-        const Divider(height: 1, color: AppColors.divider),
+        Divider(height: 1, color: palette.divider),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
           child: Column(
@@ -297,8 +299,8 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
                   child: Text(
                     '${_service.label} balance ${Money.format(balance)}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: palette.textMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -306,16 +308,18 @@ class _SimulationToolsCardState extends ConsumerState<SimulationToolsCard> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy || error != null ? null : _tapCard,
-                style: FilledButton.styleFrom(backgroundColor: _service.color),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _service.color,
+                ),
                 icon: _busy
                     ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2.5,
+                  ),
+                )
                     : const Icon(Icons.smartphone_outlined),
                 label: const Text('Tap card'),
               ),
@@ -347,15 +351,17 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return IconButton.filled(
       onPressed: onPressed,
       tooltip: tooltip,
       iconSize: 24,
       style: IconButton.styleFrom(
-        backgroundColor: AppColors.field,
-        foregroundColor: AppColors.navy,
-        disabledBackgroundColor: AppColors.field,
-        disabledForegroundColor: AppColors.textSubtle,
+        backgroundColor: palette.field,
+        foregroundColor: palette.textPrimary,
+        disabledBackgroundColor: palette.field,
+        disabledForegroundColor: palette.textSubtle,
         minimumSize: const Size(48, 48),
       ),
       icon: Icon(icon),
@@ -374,10 +380,12 @@ class _ServiceSegmentedControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: AppColors.field,
+        color: palette.field,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -404,7 +412,7 @@ class _ServiceSegmentedControl extends StatelessWidget {
                       style: TextStyle(
                         color: service.code == selected.code
                             ? Colors.white
-                            : AppColors.navy,
+                            : palette.textPrimary,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                       ),

@@ -15,10 +15,12 @@ class ServicesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final walletsAsync = ref.watch(walletsProvider);
     // Kept when a later refresh fails, so balances never disappear.
     final wallets = walletsAsync.value;
     final hasWallets = wallets != null && !wallets.isEmpty;
+    final mainAccent = palette.isDark ? AppColors.primary : AppColors.navy;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -60,10 +62,10 @@ class ServicesScreen extends ConsumerWidget {
                   ),
                 ),
                 final wallets => _WalletCard(
-                  style: ServiceStyle.main,
+                  icon: ServiceStyle.main.icon,
+                  accentColor: mainAccent,
                   title: 'Main Wallet',
                   subtitle: 'Unallocated · available to allocate',
-                  titleColor: AppColors.navy,
                   balance: wallets.main?.balance,
                   actionLabel: 'Deposit',
                   onAction: wallets.main == null
@@ -78,10 +80,10 @@ class ServicesScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: _WalletCard(
-                  style: style,
+                  icon: style.icon,
+                  accentColor: style.color,
                   title: style.label,
                   subtitle: 'Locked to ${style.label.toLowerCase()} vendor',
-                  titleColor: style.color,
                   balance: wallets.serviceFor(style.code)?.balance,
                   actionLabel: 'Top up',
                   // A wallet missing from the account can't be topped up.
@@ -94,7 +96,7 @@ class ServicesScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(16, 20, 16, 24),
               child: InfoNote(
                 'Funds moved from the Main Wallet to a service are locked to '
-                'that vendor and can\'t be transferred to another service.',
+                    'that vendor and can\'t be transferred to another service.',
               ),
             ),
           ],
@@ -106,19 +108,19 @@ class ServicesScreen extends ConsumerWidget {
 
 class _WalletCard extends StatelessWidget {
   const _WalletCard({
-    required this.style,
+    required this.icon,
+    required this.accentColor,
     required this.title,
     required this.subtitle,
-    required this.titleColor,
     required this.balance,
     required this.actionLabel,
     required this.onAction,
   });
 
-  final ServiceStyle style;
+  final IconData icon;
+  final Color accentColor;
   final String title;
   final String subtitle;
-  final Color titleColor;
   final int? balance;
   final String actionLabel;
   final VoidCallback? onAction;
@@ -137,7 +139,7 @@ class _WalletCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    color: titleColor,
+                    color: accentColor,
                     fontSize: 21,
                     fontWeight: FontWeight.w600,
                   ),
@@ -146,8 +148,8 @@ class _WalletCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: AppColors.textMuted,
+                style: TextStyle(
+                  color: context.palette.textMuted,
                   fontSize: 13.5,
                 ),
               ),
@@ -173,7 +175,7 @@ class _WalletCard extends StatelessWidget {
                     icon: const Icon(Icons.add, size: 20),
                     label: Text(actionLabel),
                     style: FilledButton.styleFrom(
-                      backgroundColor: style.color,
+                      backgroundColor: accentColor,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       shape: const StadiumBorder(),
@@ -196,14 +198,14 @@ class _WalletCard extends StatelessWidget {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: style.color,
+              color: accentColor,
               borderRadius: const BorderRadius.only(
                 topRight: Radius.circular(20),
                 bottomLeft: Radius.circular(58),
               ),
             ),
             alignment: const Alignment(0.35, -0.35),
-            child: Icon(style.icon, color: Colors.white, size: 26),
+            child: Icon(icon, color: Colors.white, size: 26),
           ),
         ),
       ],

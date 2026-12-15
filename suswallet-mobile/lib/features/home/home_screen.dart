@@ -365,8 +365,9 @@ class _RecentTransactionsCard extends ConsumerWidget {
                 child: const Text(
                   'See all',
                   style: TextStyle(
-                    color: AppColors.navy,
+                    color: AppColors.primary,
                     decoration: TextDecoration.underline,
+                    decorationColor: AppColors.primary,
                   ),
                 ),
               ),

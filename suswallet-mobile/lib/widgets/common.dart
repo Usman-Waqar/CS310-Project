@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../models/user_profile.dart';
 
-/// White rounded card used throughout the app.
+/// Rounded surface card used throughout the app.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -18,17 +18,18 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0F0A2467),
+            color: palette.cardShadowColor,
             blurRadius: 16,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -53,13 +54,14 @@ class OverlapHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final headerBg = context.palette.headerBackground;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(color: AppColors.navy, child: header),
+        ColoredBox(color: headerBg, child: header),
         Stack(
           children: [
-            Container(height: overlap, color: AppColors.navy),
+            Container(height: overlap, color: headerBg),
             child,
           ],
         ),
@@ -89,7 +91,8 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Padding(
-      padding: EdgeInsets.fromLTRB(showBack ? 8 : 24, top + 16, 24, bottomPadding),
+      padding:
+      EdgeInsets.fromLTRB(showBack ? 8 : 24, top + 16, 24, bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -146,11 +149,12 @@ class InfoNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.infoNote,
+        color: palette.infoNote,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -161,8 +165,8 @@ class InfoNote extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: palette.textPrimary,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -212,10 +216,10 @@ class UserAvatar extends StatelessWidget {
       child: url == null
           ? fallback
           : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => fallback,
-            ),
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      ),
     );
   }
 }
@@ -279,22 +283,22 @@ class AsyncSectionMessage extends StatelessWidget {
       child: Center(
         child: loading
             ? const SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        )
             : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    message ?? '',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textMuted),
-                  ),
-                  if (onRetry != null)
-                    TextButton(onPressed: onRetry, child: const Text('Retry')),
-                ],
-              ),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message ?? '',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.palette.textMuted),
+            ),
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

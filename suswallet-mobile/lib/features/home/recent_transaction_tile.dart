@@ -14,6 +14,7 @@ class RecentTransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final tx = transaction;
     final style = ServiceStyle.of(tx.vendorCode);
 
@@ -25,7 +26,7 @@ class RecentTransactionTile extends StatelessWidget {
 
     final amountColor = switch (tx.sign) {
       '+' => AppColors.success,
-      '-' => AppColors.navy,
+      '-' => palette.textPrimary,
       _ => AppColors.primary,
     };
 
@@ -70,8 +71,8 @@ class RecentTransactionTile extends StatelessWidget {
                     subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: palette.textMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -85,20 +86,20 @@ class RecentTransactionTile extends StatelessWidget {
                 Text(
                   tx.amountFormatted,
                   style: TextStyle(
-                    color: tx.isRefunded ? AppColors.textMuted : amountColor,
+                    color: tx.isRefunded ? palette.textMuted : amountColor,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     decoration:
-                        tx.isRefunded ? TextDecoration.lineThrough : null,
+                    tx.isRefunded ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 if (tx.isRefunded)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       'Refunded',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: palette.textMuted,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                       ),
