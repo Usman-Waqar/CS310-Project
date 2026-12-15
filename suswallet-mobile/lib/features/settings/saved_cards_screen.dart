@@ -88,13 +88,12 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     final cardsAsync = ref.watch(paymentCardsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ColoredBox(
-            color: AppColors.navy,
-            child: PageHeader(
+          ColoredBox(
+            color: context.palette.headerBackground,
+            child: const PageHeader(
               title: 'Saved Cards',
               subtitle: 'Cards you can deposit from',
               showBack: true,
@@ -124,9 +123,9 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
           child: cardsAsync.isLoading
               ? const AsyncSectionMessage(loading: true)
               : AsyncSectionMessage(
-                  message: describeError(cardsAsync.error!),
-                  onRetry: () => ref.invalidate(paymentCardsProvider),
-                ),
+            message: describeError(cardsAsync.error!),
+            onRetry: () => ref.invalidate(paymentCardsProvider),
+          ),
         ),
       ];
     }
@@ -161,7 +160,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
       const SizedBox(height: 16),
       const InfoNote(
         'Deposits are simulated. SUSWallet never asks for your full card '
-        'number or CVV.',
+            'number or CVV.',
       ),
     ];
   }
@@ -182,6 +181,7 @@ class _SavedCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return AppCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 6, 12),
       child: Row(
@@ -190,7 +190,7 @@ class _SavedCardTile extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: AppColors.primarySoft,
+              color: palette.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
@@ -211,8 +211,8 @@ class _SavedCardTile extends StatelessWidget {
                         card.nickname,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: palette.textPrimary,
                           fontSize: 15.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -230,9 +230,9 @@ class _SavedCardTile extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     '${card.brandLabel} •••• ${card.lastFour}'
-                    ' · Exp ${card.expiry}',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                        ' · Exp ${card.expiry}',
+                    style: TextStyle(
+                      color: palette.textMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -278,7 +278,7 @@ class _DefaultBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.successSoft,
+        color: context.palette.successSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Text(

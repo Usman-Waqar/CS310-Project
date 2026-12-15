@@ -70,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
@@ -80,7 +81,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Container(
                   height: top + 330,
-                  color: AppColors.navy,
+                  color: palette.headerBackground,
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(20, top + 40, 20, 0),
@@ -117,14 +118,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 36),
-                      _buildCard(),
+                      _buildCard(palette),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 40),
-            _buildFooter(),
+            _buildFooter(palette),
             SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
           ],
         ),
@@ -132,17 +133,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildCard() {
+  Widget _buildCard(AppPalette palette) {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x140A2467),
+            color: palette.cardShadowColor,
             blurRadius: 24,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -157,9 +158,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Log in with your university account',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 15),
+                style: TextStyle(color: palette.textMuted, fontSize: 15),
               ),
               const SizedBox(height: 24),
               const FieldLabel('University email'),
@@ -201,13 +202,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
                     ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2.5,
+                  ),
+                )
                     : const Text('Log In'),
               ),
             ],
@@ -217,7 +218,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildFooter() {
+  Widget _buildFooter(AppPalette palette) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
@@ -237,16 +238,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Shuttle · Cafeteria · Printing — one wallet for campus life',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+            style: TextStyle(color: palette.textMuted, fontSize: 14),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Only @sabanciuniv.edu accounts are supported',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSubtle, fontSize: 13),
+            style: TextStyle(color: palette.textSubtle, fontSize: 13),
           ),
         ],
       ),
@@ -265,7 +266,7 @@ class _ErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
+        color: context.palette.dangerSoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

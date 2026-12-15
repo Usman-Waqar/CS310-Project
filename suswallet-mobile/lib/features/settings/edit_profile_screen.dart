@@ -108,16 +108,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ColoredBox(
-              color: AppColors.navy,
+              color: palette.headerBackground,
               child: PageHeader(
                 title: 'Edit profile',
                 showBack: true,
@@ -139,7 +139,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 color: AppColors.primary,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppColors.navy,
+                                  color: palette.headerBackground,
                                   width: 2,
                                 ),
                               ),
@@ -257,6 +257,7 @@ class _LockedField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -264,12 +265,12 @@ class _LockedField extends StatelessWidget {
         TextFormField(
           initialValue: value,
           enabled: false,
-          style: const TextStyle(color: AppColors.textMuted),
-          decoration: const InputDecoration(
+          style: TextStyle(color: palette.textMuted),
+          decoration: InputDecoration(
             suffixIcon: Icon(
               Icons.lock_outline_rounded,
               size: 19,
-              color: AppColors.textSubtle,
+              color: palette.textSubtle,
             ),
           ),
         ),

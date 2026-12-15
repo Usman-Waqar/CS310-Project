@@ -12,13 +12,13 @@ import '../transfers/amount_sheet_parts.dart';
 /// Opens the form to add a card, or to edit [existing].
 /// Returns the saved card, or `null` when the student closes the form.
 Future<PaymentCard?> showPaymentCardForm(
-  BuildContext context, {
-  PaymentCard? existing,
-  required int existingCardsCount,
-}) {
+    BuildContext context, {
+      PaymentCard? existing,
+      required int existingCardsCount,
+    }) {
   return showAmountSheet<PaymentCard>(
     context,
-    (_) => PaymentCardFormSheet(
+        (_) => PaymentCardFormSheet(
       existing: existing,
       existingCardsCount: existingCardsCount,
     ),
@@ -110,20 +110,20 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
     try {
       final saved = existing == null
           ? await cards.addCard(
-              nickname: _nickname.text.trim(),
-              brand: _brand,
-              lastFour: _lastFour.text,
-              expiry: _expiry.text,
-              isDefault: _isDefault,
-            )
+        nickname: _nickname.text.trim(),
+        brand: _brand,
+        lastFour: _lastFour.text,
+        expiry: _expiry.text,
+        isDefault: _isDefault,
+      )
           : await cards.updateCard(
-              existing.id,
-              nickname: _nickname.text.trim(),
-              brand: _brand,
-              lastFour: _lastFour.text,
-              expiry: _expiry.text,
-              isDefault: _isDefault,
-            );
+        existing.id,
+        nickname: _nickname.text.trim(),
+        brand: _brand,
+        lastFour: _lastFour.text,
+        expiry: _expiry.text,
+        isDefault: _isDefault,
+      );
       // The sheet may already be closing if the student dismissed it.
       if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
       Navigator.of(context).pop(saved);
@@ -143,6 +143,8 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Form(
       key: _formKey,
       child: Column(
@@ -239,19 +241,19 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Set as default funding card',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: palette.textPrimary,
                 fontSize: 14.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
             subtitle: _defaultLocked
-                ? const Text(
-                    'Your first/only card is automatically set as default',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
-                  )
+                ? Text(
+              'Your first/only card is automatically set as default',
+              style: TextStyle(color: palette.textMuted, fontSize: 12.5),
+            )
                 : null,
             value: _isDefault,
             onChanged: _defaultLocked || _submitting
@@ -264,13 +266,13 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
             onPressed: _submitting ? null : _submit,
             child: _submitting
                 ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2.5,
+              ),
+            )
                 : Text(_isEditing ? 'Save changes' : 'Add card'),
           ),
         ],
@@ -288,9 +290,9 @@ class ExpiryInputFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
+      TextEditingValue oldValue,
+      TextEditingValue newValue,
+      ) {
     var digits = _digits(newValue.text);
     if (digits.length > 4) digits = digits.substring(0, 4);
     final text = digits.length > 2
@@ -306,7 +308,7 @@ class ExpiryInputFormatter extends TextInputFormatter {
     return TextEditingValue(
       text: text,
       selection:
-          TextSelection.collapsed(offset: offset.clamp(0, text.length).toInt()),
+      TextSelection.collapsed(offset: offset.clamp(0, text.length).toInt()),
     );
   }
 }
