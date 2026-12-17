@@ -13,7 +13,7 @@ class SUCardSecurityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
-    final holderName = (user?.fullName ?? 'CARDHOLDER NAME').toUpperCase();
+    final holderName = (user?.fullName ?? '—').toUpperCase();
     final isActive = user?.isActive ?? true;
 
     return Scaffold(
@@ -35,7 +35,7 @@ class SUCardSecurityScreen extends ConsumerWidget {
                 children: [
                   _VirtualSUCard(
                     holderName: holderName,
-                    studentId: user?.studentId ?? '00000',
+                    studentId: user?.studentId ?? '—',
                     statusLabel: user?.sucardStatus ?? 'Active',
                     isActive: isActive,
                   ),

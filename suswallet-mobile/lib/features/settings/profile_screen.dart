@@ -37,7 +37,7 @@ class ProfileScreen extends ConsumerWidget {
                       UserAvatar(user: user, size: 84),
                       const SizedBox(height: 12),
                       Text(
-                        user?.fullName ?? 'Student Name',
+                        user?.fullName ?? '—',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white,
@@ -72,17 +72,17 @@ class ProfileScreen extends ConsumerWidget {
                       children: [
                         _ProfileDetailRow(
                           label: 'Student ID',
-                          value: user?.studentId ?? '00000',
+                          value: user?.studentId ?? '—',
                         ),
                         Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(
                           label: 'SU username',
-                          value: user?.suUsername ?? 'username',
+                          value: user?.suUsername ?? '—',
                         ),
                         Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(
                           label: 'University email',
-                          value: user?.email ?? 'username@sabanciuniv.edu',
+                          value: user?.email ?? '—',
                         ),
                         Divider(height: 1, color: palette.divider),
                         _ProfileDetailRow(

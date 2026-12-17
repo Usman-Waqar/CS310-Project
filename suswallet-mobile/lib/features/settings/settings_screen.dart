@@ -171,7 +171,7 @@ class _SettingsHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user?.fullName ?? 'Student Name',
+                  user?.fullName ?? '—',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -182,7 +182,7 @@ class _SettingsHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  user?.email ?? 'username@sabanciuniv.edu',
+                  user?.email ?? '—',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -201,7 +201,7 @@ class _SettingsHeader extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    'Student ID ${user?.studentId ?? '00000'}',
+                    'Student ID ${user?.studentId ?? '—'}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12.5,
