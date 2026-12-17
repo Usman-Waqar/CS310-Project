@@ -181,10 +181,23 @@ class InfoNote extends StatelessWidget {
 /// Student photo, or initials when no photo has been uploaded
 /// (Home header).
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, required this.user, this.size = 64});
+  const UserAvatar({
+    super.key,
+    required this.user,
+    this.size = 64,
+    this.photo,
+    this.showPhoto = true,
+  });
 
   final UserProfile? user;
   final double size;
+
+  /// Shown instead of the saved photo, e.g. a new photo not saved yet.
+  final ImageProvider? photo;
+
+  /// `false` shows the initials even if a photo is saved (photo about to be
+  /// removed).
+  final bool showPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +226,13 @@ class UserAvatar extends StatelessWidget {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: url == null
+      child: photo != null
+          ? Image(
+              image: photo!,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => fallback,
+            )
+          : url == null || !showPhoto
           ? fallback
           : Image.network(
         url,

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,7 +11,7 @@ import '../../state/session_controller.dart';
 import '../../widgets/common.dart';
 import '../../widgets/form_fields.dart';
 
-enum _PhotoAction { gallery, camera, remove }
+enum _PhotoAction { gallery, camera, remove, undo }
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -19,14 +21,20 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
-  static const _maxAvatarBytes = 5 * 1024 * 1024; // 5 MB
+  /// Same limit as the backend (`max:2048` KB).
+  static const _maxAvatarBytes = 2 * 1024 * 1024;
   static final RegExp _phonePattern = RegExp(r'^\+?[0-9\s\-()]{7,20}$');
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   bool _saving = false;
-  bool _updatingPhoto = false;
+
+  /// Photo chosen on this page, uploaded only when "Save changes" is pressed.
+  PickedAvatar? _newPhoto;
+
+  /// The saved photo will be removed when "Save changes" is pressed.
+  bool _removePhoto = false;
 
   @override
   void initState() {
@@ -60,10 +68,45 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return null;
   }
 
-  Future<void> _openPhotoOptions(bool hasAvatar) async {
-    if (_updatingPhoto || _saving) return;
+  // Compared with the saved profile, so a value typed back to what it was
+  // does not count as a change.
+  String get _savedName =>
+      ref.read(sessionProvider).value?.fullName.trim() ?? '';
+  String get _savedPhone => ref.read(sessionProvider).value?.phone?.trim() ?? '';
+  String get _newName => _nameController.text.trim();
+  String get _newPhone => _phoneController.text.trim();
+
+  bool get _nameChanged => _newName != _savedName;
+  bool get _phoneChanged => _newPhone != _savedPhone;
+  bool get _photoChanged => _newPhoto != null || _removePhoto;
+
+  /// Whether the avatar currently shows a photo (saved or newly chosen).
+  bool _showsPhoto(bool hasSavedPhoto) =>
+      _newPhoto != null || (hasSavedPhoto && !_removePhoto);
+
+  Future<void> _openPhotoOptions(bool hasSavedPhoto) async {
+    if (_saving) return;
 
     final palette = context.palette;
+    Widget option(IconData icon, String label, _PhotoAction action,
+            {Color? color}) =>
+        Builder(
+          builder: (sheetContext) => ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: Icon(icon, color: color ?? AppColors.primary),
+            title: Text(
+              label,
+              style: TextStyle(
+                color: color ?? palette.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            onTap: () => Navigator.of(sheetContext).pop(action),
+          ),
+        );
+
     final action = await showModalBottomSheet<_PhotoAction>(
       context: context,
       useSafeArea: true,
@@ -84,59 +127,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
               ),
             ),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              leading: const Icon(
-                Icons.photo_library_outlined,
-                color: AppColors.primary,
-              ),
-              title: Text(
-                'Choose from gallery',
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.gallery),
+            option(
+              Icons.photo_library_outlined,
+              'Choose from gallery',
+              _PhotoAction.gallery,
             ),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              leading: const Icon(
-                Icons.camera_alt_outlined,
-                color: AppColors.primary,
-              ),
-              title: Text(
-                'Take a photo',
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.camera),
+            option(
+              Icons.camera_alt_outlined,
+              'Take a photo',
+              _PhotoAction.camera,
             ),
-            if (hasAvatar)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                leading: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: AppColors.danger,
-                ),
-                title: const Text(
-                  'Remove photo',
-                  style: TextStyle(
-                    color: AppColors.danger,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                onTap: () =>
-                    Navigator.of(sheetContext).pop(_PhotoAction.remove),
+            if (_showsPhoto(hasSavedPhoto))
+              option(
+                Icons.delete_outline_rounded,
+                'Remove photo',
+                _PhotoAction.remove,
+                color: AppColors.danger,
               ),
+            if (_photoChanged)
+              option(Icons.undo_rounded, 'Undo photo change', _PhotoAction.undo),
           ],
         ),
       ),
@@ -145,21 +154,36 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted || action == null) return;
     switch (action) {
       case _PhotoAction.gallery:
-        await _pickAndUploadPhoto(AvatarSource.gallery);
+        await _pickPhoto(AvatarSource.gallery);
       case _PhotoAction.camera:
-        await _pickAndUploadPhoto(AvatarSource.camera);
+        await _pickPhoto(AvatarSource.camera);
       case _PhotoAction.remove:
-        await _removePhoto();
+        setState(() {
+          _newPhoto = null;
+          _removePhoto = hasSavedPhoto;
+        });
+      case _PhotoAction.undo:
+        setState(() {
+          _newPhoto = null;
+          _removePhoto = false;
+        });
     }
   }
 
-  Future<void> _pickAndUploadPhoto(AvatarSource source) async {
+  /// Only previews the photo; nothing is uploaded until "Save changes".
+  Future<void> _pickPhoto(AvatarSource source) async {
     PickedAvatar? picked;
     try {
       picked = await ref.read(avatarPickerProvider).pick(source);
     } catch (error) {
       if (!mounted) return;
-      showAppSnack(context, describeError(error), error: true);
+      showAppSnack(
+        context,
+        source == AvatarSource.camera
+            ? 'The camera is not available on this device.'
+            : describeError(error),
+        error: true,
+      );
       return;
     }
 
@@ -169,54 +193,34 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return;
     }
     if (picked.bytes.length > _maxAvatarBytes) {
-      showAppSnack(
-        context,
-        'Choose an image smaller than 5 MB.',
-        error: true,
-      );
+      showAppSnack(context, 'Choose an image smaller than 2 MB.', error: true);
       return;
     }
 
-    setState(() => _updatingPhoto = true);
-    try {
-      final updated = await ref.read(repositoryProvider).uploadAvatar(
-        bytes: picked.bytes,
-        fileName: picked.fileName,
-      );
-      ref.read(sessionProvider.notifier).updateUser(updated);
-      if (!mounted) return;
-      showAppSnack(context, 'Profile photo updated.');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showAppSnack(context, error.message, error: true);
-    } catch (error) {
-      if (!mounted) return;
-      showAppSnack(context, describeError(error), error: true);
-    } finally {
-      if (mounted) setState(() => _updatingPhoto = false);
-    }
+    setState(() {
+      _newPhoto = picked;
+      _removePhoto = false;
+    });
   }
 
-  Future<void> _removePhoto() async {
-    setState(() => _updatingPhoto = true);
-    try {
-      final updated = await ref.read(repositoryProvider).removeAvatar();
-      ref.read(sessionProvider.notifier).updateUser(updated);
-      if (!mounted) return;
-      showAppSnack(context, 'Profile photo removed.');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showAppSnack(context, error.message, error: true);
-    } catch (error) {
-      if (!mounted) return;
-      showAppSnack(context, describeError(error), error: true);
-    } finally {
-      if (mounted) setState(() => _updatingPhoto = false);
-    }
-  }
+  /// One line per change, shown in the confirmation dialog.
+  List<String> _describeChanges() => [
+        if (_nameChanged) 'Full name: "$_newName"',
+        if (_phoneChanged)
+          _newPhone.isEmpty ? 'Phone: removed' : 'Phone: "$_newPhone"',
+        if (_newPhoto != null) 'Profile photo: new photo',
+        if (_removePhoto) 'Profile photo: removed',
+      ];
 
   Future<void> _handleSave() async {
+    FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final changes = _describeChanges();
+    if (changes.isEmpty) {
+      showAppSnack(context, 'No changes to save.');
+      return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -225,9 +229,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           'Save profile changes?',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
-        content: Text(
-          'Update your display name to "${_nameController.text.trim()}"'
-              '${_phoneController.text.trim().isNotEmpty ? ' and phone to "${_phoneController.text.trim()}"' : ''}?',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final change in changes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('• $change'),
+              ),
+          ],
         ),
         actions: [
           TextButton(
@@ -246,21 +257,41 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _saving = true);
+    final repository = ref.read(repositoryProvider);
+    final session = ref.read(sessionProvider.notifier);
+    var detailsSaved = false;
     try {
-      final updated = await ref.read(repositoryProvider).updateProfile(
-        fullName: _nameController.text,
-        phone: _phoneController.text,
-      );
-      ref.read(sessionProvider.notifier).updateUser(updated);
+      if (_nameChanged || _phoneChanged) {
+        session.updateUser(await repository.updateProfile(
+          fullName: _nameController.text,
+          phone: _phoneController.text,
+        ));
+        detailsSaved = true;
+      }
+      final newPhoto = _newPhoto;
+      if (newPhoto != null) {
+        session.updateUser(await repository.uploadAvatar(
+          bytes: newPhoto.bytes,
+          fileName: newPhoto.fileName,
+        ));
+      } else if (_removePhoto) {
+        session.updateUser(await repository.removeAvatar());
+      }
       if (!mounted) return;
       showAppSnack(context, 'Profile updated successfully.');
       Navigator.of(context).pop();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      showAppSnack(context, error.message, error: true);
     } catch (error) {
       if (!mounted) return;
-      showAppSnack(context, describeError(error), error: true);
+      // Name and phone may already be saved; the photo change stays pending
+      // so "Save changes" can try it again.
+      showAppSnack(
+        context,
+        detailsSaved
+            ? 'Your details were saved, but the photo was not: '
+                '${describeError(error)}'
+            : describeError(error),
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -270,7 +301,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final user = ref.watch(sessionProvider).value;
-    final hasAvatar = user?.resolvedAvatarUrl != null;
+    final hasSavedPhoto = user?.resolvedAvatarUrl != null;
+    final newPhoto = _newPhoto;
+    final photoStatus = newPhoto != null
+        ? 'New photo, not saved yet'
+        : _removePhoto
+        ? 'Photo will be removed when you save'
+        : null;
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -287,14 +324,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   child: Column(
                     children: [
                       GestureDetector(
-                        onTap: _updatingPhoto
+                        onTap: _saving
                             ? null
-                            : () => _openPhotoOptions(hasAvatar),
+                            : () => _openPhotoOptions(hasSavedPhoto),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            UserAvatar(user: user, size: 82),
-                            if (_updatingPhoto)
+                            UserAvatar(
+                              user: user,
+                              size: 82,
+                              photo: newPhoto == null
+                                  ? null
+                                  : MemoryImage(
+                                      Uint8List.fromList(newPhoto.bytes),
+                                    ),
+                              showPhoto: !_removePhoto,
+                            ),
+                            if (_saving && _photoChanged)
                               Positioned.fill(
                                 child: Container(
                                   decoration: BoxDecoration(
@@ -338,14 +384,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: _updatingPhoto
+                        onPressed: _saving
                             ? null
-                            : () => _openPhotoOptions(hasAvatar),
-                        child: Text(
-                          _updatingPhoto ? 'Updating photo…' : 'Change photo',
-                          style: const TextStyle(color: Colors.white),
+                            : () => _openPhotoOptions(hasSavedPhoto),
+                        child: const Text(
+                          'Change photo',
+                          style: TextStyle(color: Colors.white),
                         ),
                       ),
+                      if (photoStatus != null)
+                        Text(
+                          photoStatus,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -368,7 +422,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             textInputAction: TextInputAction.next,
                             validator: _validateFullName,
                             decoration: const InputDecoration(
-                              hintText: 'Student Name',
+                              hintText: 'Your full name',
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -385,17 +439,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           const SizedBox(height: 16),
                           _LockedField(
                             label: 'Student ID',
-                            value: user?.studentId ?? '00000',
+                            value: user?.studentId ?? '—',
                           ),
                           const SizedBox(height: 16),
                           _LockedField(
                             label: 'SU username',
-                            value: user?.suUsername ?? 'username',
+                            value: user?.suUsername ?? '—',
                           ),
                           const SizedBox(height: 16),
                           _LockedField(
                             label: 'University email',
-                            value: user?.email ?? 'name@sabanciuniv.edu',
+                            value: user?.email ?? '—',
                           ),
                         ],
                       ),
@@ -406,7 +460,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     const SizedBox(height: 20),
                     FilledButton(
-                      onPressed: _saving || _updatingPhoto ? null : _handleSave,
+                      onPressed: _saving ? null : _handleSave,
                       child: _saving
                           ? const SizedBox(
                         width: 22,
