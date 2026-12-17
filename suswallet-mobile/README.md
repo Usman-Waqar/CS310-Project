@@ -18,9 +18,10 @@ Flutter client for the SUSWallet Laravel API in `../suswallet-backend`.
 | Home → Simulation tools (card tap, refund last tap) | `features/home` | `POST /transactions/tap`, `POST /transactions/refund-last-tap` |
 | Deposit pop-up (choose a saved card), Top up pop-up | `features/transfers` | `GET /payment-cards`, `POST /transactions/deposit`, `POST /transactions/allocate` |
 | Services | `features/services` | `GET /wallets` |
-| Transactions (wallet filters, monthly summary) | `features/transactions` | `GET /transactions?wallet=…` |
+| Transactions (read-only history, wallet filters, monthly summary) | `features/transactions` | `GET /transactions?wallet=…` |
 | Settings → Saved Cards (add, edit, remove, default card) | `features/settings` | `GET`, `POST`, `PATCH`, `DELETE /payment-cards` |
-| Settings, Profile, Edit profile, SUCard & Security, Change password, Terms, About, Log out | `features/settings` | `PATCH /profile`, `PUT /auth/password`, `POST /auth/logout` |
+| Settings (Dark Mode switch, saved in SharedPreferences), Profile, SUCard & Security, Change password, Terms, About, Log out | `features/settings` | `PUT /auth/password`, `POST /auth/logout` |
+| Edit profile (name, phone, profile photo from gallery or camera, saved with **Save changes**) | `features/settings` | `PATCH /profile`, `POST /profile` (photo upload) |
 
 Every screen that loads data shows a loading indicator, a message when there
 is nothing to show, and an error with **Retry** when the server can't be
@@ -41,8 +42,10 @@ Screen (features/)  →  Riverpod provider (state/)  →  SusWalletRepository (d
   recent and filtered transactions, saved cards (`paymentCardsProvider`) and
   money actions (`ledgerActionsProvider`). A deposit, top up, card tap or card
   change updates every screen that shows the same data, without a manual refresh.
-- **Session** (`lib/core/storage/`): the login token and last profile are kept
-  in `SharedPreferences`, so a student stays signed in after restarting the app.
+- **Saved on the device** (`lib/core/storage/`): the login token and last
+  profile are kept in `SharedPreferences`, so a student stays signed in after
+  restarting the app. The Dark Mode choice is saved there too, under
+  `suswallet.theme_mode`.
   If the server rejects the token (`401`) or reports an inactive account
   (`403 ACCOUNT_INACTIVE`), the app closes every open page and returns to Login
   with a message.
@@ -58,8 +61,9 @@ lib/
 ├── main.dart, app.dart        # ProviderScope, session gate (Login vs main app), sign-out messages
 ├── core/
 │   ├── api/                   # Dio client (Bearer token), base URL, ApiException
-│   ├── storage/               # SharedPreferences token + cached profile
-│   ├── theme/                 # Colours, Poppins theme, per-service styles
+│   ├── media/                 # Profile photo picker (image_picker)
+│   ├── storage/               # SharedPreferences: token, cached profile, theme
+│   ├── theme/                 # Light and dark colours, Poppins theme, per-service styles
 │   └── utils/                 # Integer-kuruş Money helpers (₺1.250,00), time labels
 ├── models/                    # Typed models with fromJson / toJson
 ├── data/                      # SusWalletRepository: one method per endpoint
@@ -110,7 +114,9 @@ All tests run against in-memory fakes, so no backend is needed:
 | `test/models_test.dart` | JSON → model → JSON round trips, missing and `null` fields |
 | `test/repository_test.dart` | Requests the repository sends and responses it parses |
 | `test/api_client_test.dart` | Which errors end the session (`401`, `403 ACCOUNT_INACTIVE`) |
-| `test/app_flow_test.dart` | Login → Home → Deposit, Services → Top up, Transactions, Settings → Edit profile, Simulation tools |
+| `test/app_flow_test.dart` | Login → Home → Deposit, Services → Top up, read-only Transactions, Settings → Edit profile, Simulation tools |
 | `test/saved_cards_test.dart` | Saved Cards add / edit / remove, the card choice in Deposit |
 | `test/home_services_states_test.dart` | Loading, empty and error states on Home and Services |
 | `test/session_end_test.dart` | Expired session, inactive account and Log Out |
+| `test/dark_mode_test.dart` | Dark Mode switch saved in SharedPreferences and restored on start-up |
+| `test/profile_photo_test.dart` | Profile photo preview, upload and removal with Save changes, "No changes to save." |

@@ -34,15 +34,16 @@ and instant card freeze if lost), simulate or perform NFC card taps for testing,
 - **Wallets:** live balances for the Main Wallet and the Shuttle, Cafeteria and Printing wallets.
 - **Deposit and top up:** deposit into the Main Wallet from a saved card (or a simulated bank card), then move money into a service wallet.
 - **Saved Cards:** add, edit, remove and choose a default funding card (Settings → Saved Cards). Only the nickname, network, last four digits and expiry are stored.
-- **Transactions:** full history with wallet filters and a monthly summary.
+- **Transactions:** full, read-only history with wallet filters and a monthly summary.
 - **Simulation tools:** simulate a SUCard tap at a campus vendor and refund the last tap.
-- **Profile:** edit name and phone, change password.
+- **Profile:** edit name and phone, upload or remove a profile photo (gallery or camera), change password. Name, phone and photo changes are saved together with **Save changes**.
+- **Dark Mode:** a Light/Dark switch in Settings, saved on the device and restored when the app is reopened.
 
 ## Tech stack
 
 | Part | Technology |
 | :--- | :--- |
-| Mobile app (`suswallet-mobile/`) | Flutter **3.47.6** (Dart **3.13.5**), `flutter_riverpod` for shared state, `dio` for the REST API, `shared_preferences` for the saved session |
+| Mobile app (`suswallet-mobile/`) | Flutter **3.47.6** (Dart **3.13.5**), `flutter_riverpod` for shared state, `dio` for the REST API, `shared_preferences` for the saved session and Dark Mode, `image_picker` for the profile photo |
 | Backend API (`suswallet-backend/`) | Laravel 13 REST API with Laravel Sanctum login tokens, SQLite database by default |
 
 All data goes through the Laravel API: the app never stores balances, cards or transactions on its own.
@@ -104,4 +105,6 @@ flutter test
 - **`php artisan serve` fails on port 8000:** run `php artisan serve --port=8001` and start the app with `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8001/api/v1`.
 - **The app shows "Can't reach the SUSWallet server":** make sure `php artisan serve` is still running, then press **Retry** or pull down to refresh.
 - **Seeding fails with `SEED_DEMO_PASSWORD must be set`:** set it in `suswallet-backend/.env` as described above.
+- **A new profile photo doesn't appear:** run `php artisan storage:link` in `suswallet-backend/` so uploaded photos are served.
+- **The emulator's gallery is empty:** use **Take a photo**, or drag an image file onto the emulator window first.
 
