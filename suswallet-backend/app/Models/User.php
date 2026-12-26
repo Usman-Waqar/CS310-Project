@@ -13,9 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
@@ -86,9 +84,9 @@ class User extends Authenticatable
 
     public function initials(): string
     {
-        $parts = preg_split('/\s+/', trim($this->full_name)) ?: [];
+        $parts = preg_split('/\s+/u', (string) $this->full_name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        if (count($parts) === 0 || $parts[0] === '') {
+        if (count($parts) === 0) {
             return 'SU';
         }
 
@@ -108,16 +106,41 @@ class User extends Authenticatable
             return null;
         }
 
-        $clean = preg_replace('/\s+/', '', trim((string) $this->phone)) ?? '';
+        $trimmed = preg_replace('/^\s+|\s+$/u', '', (string) $this->phone) ?? '';
 
-        if (mb_strlen($clean) <= 6) {
-            return $this->phone;
+        if ($trimmed === '') {
+            return null;
         }
 
-        $prefix = mb_substr($clean, 0, 4);
+        $clean = preg_replace('/[\s\-()]+/u', '', $trimmed) ?? '';
+        $length = mb_strlen($clean);
+
+        if ($length <= 6) {
+            return $trimmed;
+        }
+
+        if (str_starts_with($clean, '+90') && $length === 13) {
+            return '+90 '.mb_substr($clean, 3, 1).'** *** ** '.mb_substr($clean, -2);
+        }
+
+        if (str_starts_with($clean, '0') && $length === 11) {
+            return mb_substr($clean, 0, 2).'** *** ** '.mb_substr($clean, -2);
+        }
+
         $lastTwo = mb_substr($clean, -2);
 
-        return mb_substr($prefix, 0, 3).' '.mb_substr($prefix, 3).'** *** ** '.$lastTwo;
+        if (preg_match('/^(\+[0-9]{1,3})[\s\-()]/u', $trimmed, $matches) === 1) {
+            $prefix = $matches[1];
+            $hiddenCount = max(3, $length - mb_strlen($prefix) - 2);
+
+            return $prefix.' '.str_repeat('*', $hiddenCount).' '.$lastTwo;
+        }
+
+        $prefixLength = $length >= 9 ? 3 : 2;
+        $prefix = mb_substr($clean, 0, $prefixLength);
+        $hiddenCount = max(3, $length - $prefixLength - 2);
+
+        return $prefix.' '.str_repeat('*', $hiddenCount).' '.$lastTwo;
     }
 
     public function avatarUrl(): ?string
@@ -131,6 +154,17 @@ class User extends Authenticatable
         }
 
         return url($this->avatar_path);
+    }
+
+    public function revokeOtherTokens(): void
+    {
+        $currentToken = $this->currentAccessToken();
+
+        if ($currentToken && isset($currentToken->id)) {
+            $this->tokens()->where('id', '!=', $currentToken->id)->delete();
+        } else {
+            $this->tokens()->delete();
+        }
     }
 
     /**
@@ -149,61 +183,6 @@ class User extends Authenticatable
      *     sucard_status: string
      * }
      */
-    public function revokeOtherTokens(): void
-    {
-        $currentToken = $this->currentAccessToken();
-
-        if ($currentToken && isset($currentToken->id)) {
-            $this->tokens()->where('id', '!=', $currentToken->id)->delete();
-        } else {
-            $this->tokens()->delete();
-        }
-    }
-
-    /**
-     * @return array{avatar_path?: ?string}
-     */
-    public function resolveUpdatedAvatarPath(
-        ?UploadedFile $avatarFile,
-        bool $hasAvatarPathInput,
-        ?string $avatarPathInput
-    ): array {
-        if ($avatarFile !== null) {
-            $storedPath = $avatarFile->store('avatars', 'public');
-            $newAvatarPath = '/storage/'.$storedPath;
-
-            if ($this->avatar_path !== $newAvatarPath) {
-                $this->deleteStoredAvatar($this->avatar_path);
-            }
-
-            return ['avatar_path' => $newAvatarPath];
-        }
-
-        if ($hasAvatarPathInput) {
-            if ($avatarPathInput !== $this->avatar_path) {
-                $this->deleteStoredAvatar($this->avatar_path);
-            }
-
-            return ['avatar_path' => $avatarPathInput];
-        }
-
-        return [];
-    }
-
-    private function deleteStoredAvatar(?string $avatarPath): void
-    {
-        if ($avatarPath && str_starts_with($avatarPath, '/storage/avatars/')) {
-            $stillReferenced = self::where('id', '!=', $this->id)
-                ->where('avatar_path', $avatarPath)
-                ->exists();
-
-            if (! $stillReferenced) {
-                $oldRelative = substr($avatarPath, strlen('/storage/'));
-                Storage::disk('public')->delete($oldRelative);
-            }
-        }
-    }
-
     public function toProfileArray(): array
     {
         return (new UserProfileResource($this))->resolve();

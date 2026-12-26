@@ -6,7 +6,7 @@ REST API for the **SUSWallet** mobile application (`../suswallet-mobile/`), buil
 
 ## Requirements
 
-- **PHP 8.4.1+** with `bcmath` and `pdo_sqlite` extensions enabled (`pdo_pgsql` optional for PostgreSQL). The committed `composer.lock` installs Symfony 8.1 packages, which need PHP 8.4.1 or newer.
+- **PHP 8.4.1+** with `bcmath`, `pdo_sqlite`, `fileinfo` (avatar uploads), and `gd` (`UploadedFile::fake()->image()` in PHPUnit) extensions enabled (`pdo_pgsql` optional for PostgreSQL). The committed `composer.lock` installs Symfony 8.1 packages, which need PHP 8.4.1 or newer.
 - **Composer**
 
 ---
@@ -22,7 +22,7 @@ Run all commands inside `suswallet-backend/`:
    copy .env.example .env          # macOS/Linux: cp .env.example .env
    ```
 
-2. **Set `SEED_DEMO_PASSWORD` before seeding:** Open `.env` and set `SEED_DEMO_PASSWORD` to the demo student password provided in `CS310_GroupX_Step3.pdf` (demo credentials are intentionally omitted from this repository).
+2. **Set `SEED_DEMO_PASSWORD` before seeding:** Open `.env` and set `SEED_DEMO_PASSWORD` to the demo student password provided in `CS310_Group22_Step5.pdf` (demo credentials are intentionally omitted from this repository).
 
 3. Create the SQLite database file if it does not already exist:
 
@@ -83,3 +83,12 @@ php vendor/bin/pint --format agent
 # Run the unit and feature test suite (SQLite :memory:)
 php artisan test --compact
 ```
+
+---
+
+## Phase 5 Release & Offline QA Notes
+
+- **SQLite Concurrency Defaults:** `config/database.php` enables `journal_mode = WAL`, `synchronous = NORMAL`, `transaction_mode = IMMEDIATE`, and `busy_timeout = 5000` (all env-overridable) so local QA tools (e.g., `tinker`) and multi-process servers can access `database/database.sqlite` without writer-blocks-reader stalls. Sibling `-wal`/`-shm` files remain gitignored via `/database/*.sqlite*`.
+- **Avatar Media Link:** Ensure `public/storage` exists (`php artisan storage:link`) before testing profile photo uploads from the release APK so `/storage/avatars/...` serves over HTTP.
+- **Multi-User Isolation QA:** `DatabaseSeeder` provisions `student@sabanciuniv.edu` (₺1.250,00 Main, 2 cards, 10 transactions) plus 3 clean teammate accounts (`tunarkarimov@sabanciuniv.edu`, `mekancherkezov@sabanciuniv.edu`, `usmankhan@sabanciuniv.edu` with ₺0,00 wallets and 0 cards) sharing `SEED_DEMO_PASSWORD`.
+- **Rate Limits & Offline Testing:** Public `/auth/login` and `/auth/forgot-password` enforce `throttle:10,1` (`429 RATE_LIMIT_EXCEEDED`). To test mobile offline caching, stop `php artisan serve` (`Ctrl+C`), verify cached reads + offline banner on the device, then restart `php artisan serve` (`--host=0.0.0.0 --port=8000` for physical Wi-Fi devices).
