@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/storage/ui_state_storage.dart';
 import '../data/suswallet_repository.dart';
 import '../models/transaction.dart';
 import 'session_controller.dart';
@@ -24,14 +27,23 @@ NotifierProvider<TransactionFilterController, TransactionFilterOption>(
 );
 
 class TransactionFilterController extends Notifier<TransactionFilterOption> {
-  /// Back to "All" whenever a student signs in or out.
+  /// Restores the student's last filter. Signing out deletes it, so the next
+  /// sign-in starts on "All".
   @override
   TransactionFilterOption build() {
-    ref.watch(sessionUserIdProvider);
-    return TransactionFilterOption.all;
+    final userId = ref.watch(sessionUserIdProvider);
+    if (userId == null) return TransactionFilterOption.all;
+    return ref.read(uiStateStorageProvider).readTransactionFilter(userId);
   }
 
-  void select(TransactionFilterOption option) => state = option;
+  void select(TransactionFilterOption option) {
+    state = option;
+    final userId = ref.read(sessionUserIdProvider);
+    if (userId == null) return;
+    unawaited(
+      ref.read(uiStateStorageProvider).saveTransactionFilter(userId, option),
+    );
+  }
 }
 
 /// Fetches the monthly summary and filtered transactions for the active tab.

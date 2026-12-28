@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/storage/ui_state_storage.dart';
 import 'session_controller.dart';
 
 /// Bottom navigation tabs, in the order shown in the wireframes.
@@ -10,12 +13,19 @@ final shellTabProvider = NotifierProvider<ShellTabController, ShellTab>(
 );
 
 class ShellTabController extends Notifier<ShellTab> {
-  /// Back to Home whenever a student signs in or out, whatever the reason.
+  /// Reopens the student's last tab. Signing out deletes it, so the next
+  /// sign-in starts on Home.
   @override
   ShellTab build() {
-    ref.watch(sessionUserIdProvider);
-    return ShellTab.home;
+    final userId = ref.watch(sessionUserIdProvider);
+    if (userId == null) return ShellTab.home;
+    return ref.read(uiStateStorageProvider).readTab(userId);
   }
 
-  void select(ShellTab tab) => state = tab;
+  void select(ShellTab tab) {
+    state = tab;
+    final userId = ref.read(sessionUserIdProvider);
+    if (userId == null) return;
+    unawaited(ref.read(uiStateStorageProvider).saveTab(userId, tab));
+  }
 }

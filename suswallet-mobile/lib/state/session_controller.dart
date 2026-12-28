@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/storage/session_storage.dart';
+import '../core/storage/ui_state_storage.dart';
 import '../data/suswallet_repository.dart';
 import '../models/user_profile.dart';
 
@@ -44,7 +47,7 @@ class SessionController extends AsyncNotifier<UserProfile?> {
       return user;
     } on ApiException catch (error) {
       if (error.isUnauthorized || error.statusCode == 403) {
-        await _storage.clear();
+        await _clearLocalData();
         return null;
       }
       // Offline start: keep the student signed in with the cached profile.
@@ -79,7 +82,7 @@ class SessionController extends AsyncNotifier<UserProfile?> {
   void _handleSessionRevoked(SessionEndReason reason) {
     if (state.value == null) return;
     _endReason = reason;
-    _storage.clear();
+    unawaited(_clearLocalData());
     state = const AsyncData(null);
   }
 
@@ -89,11 +92,17 @@ class SessionController extends AsyncNotifier<UserProfile?> {
     } catch (_) {
       // Clear local session even if the server is unreachable.
     }
-    await _storage.clear();
+    await _clearLocalData();
     // Already logged out by an expired session while waiting: keep that reason.
     if (state.value == null) return;
     _endReason = SessionEndReason.loggedOut;
     state = const AsyncData(null);
   }
+
+  /// Deletes everything saved for the student who is signing out.
+  Future<void> _clearLocalData() => Future.wait([
+        _storage.clear(),
+        ref.read(uiStateStorageProvider).clear(),
+      ]);
 }
 
