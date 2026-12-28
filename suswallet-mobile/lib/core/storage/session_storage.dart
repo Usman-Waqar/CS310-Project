@@ -15,6 +15,15 @@ final sessionStorageProvider = Provider<SessionStorage>(
   (ref) => SessionStorage(ref.watch(sharedPreferencesProvider)),
 );
 
+extension SafePreferences on SharedPreferences {
+  /// Like [getString], but a damaged value of another type counts as missing
+  /// instead of throwing.
+  String? readString(String key) {
+    final value = get(key);
+    return value is String ? value : null;
+  }
+}
+
 /// Persists the Sanctum bearer token and the last known profile so returning
 /// students do not have to log in every time.
 class SessionStorage {
@@ -25,15 +34,16 @@ class SessionStorage {
   static const _tokenKey = 'suswallet.auth_token';
   static const _userKey = 'suswallet.cached_user';
 
-  String? get token => _prefs.getString(_tokenKey);
+  String? get token => _prefs.readString(_tokenKey);
 
   Future<void> saveToken(String token) => _prefs.setString(_tokenKey, token);
 
   UserProfile? get cachedUser {
-    final raw = _prefs.getString(_userKey);
+    final raw = _prefs.readString(_userKey);
     if (raw == null) return null;
     try {
-      return UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final user = UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return user.id.isEmpty ? null : user;
     } catch (_) {
       return null;
     }

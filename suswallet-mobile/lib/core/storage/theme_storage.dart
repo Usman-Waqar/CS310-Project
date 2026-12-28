@@ -17,7 +17,7 @@ class ThemeStorage {
   static const key = 'suswallet.theme_mode';
 
   ThemeMode get themeMode {
-    final value = _prefs.getString(key);
+    final value = _prefs.readString(key);
     return value == 'dark' ? ThemeMode.dark : ThemeMode.light;
   }
 
