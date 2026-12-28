@@ -100,14 +100,7 @@ class SettingsScreen extends ConsumerWidget {
                     onTap: onOpenAbout ?? () {},
                   ),
                   Divider(height: 1, indent: 64, color: palette.divider),
-                  _SettingsMenuTile(
-                    icon: Icons.logout_rounded,
-                    iconColor: AppColors.danger,
-                    title: 'Log Out',
-                    titleColor: AppColors.danger,
-                    showChevron: false,
-                    onTap: () => _confirmLogout(context, ref),
-                  ),
+                  const _LogOutTile(),
                 ],
               ),
             ),
@@ -116,8 +109,20 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+/// Log Out row; shows a spinner and ignores taps while logging out.
+class _LogOutTile extends ConsumerStatefulWidget {
+  const _LogOutTile();
+
+  @override
+  ConsumerState<_LogOutTile> createState() => _LogOutTileState();
+}
+
+class _LogOutTileState extends ConsumerState<_LogOutTile> {
+  bool _loggingOut = false;
+
+  Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -147,7 +152,31 @@ class SettingsScreen extends ConsumerWidget {
 
     // The app then shows Login with "Logged out successfully.", and the
     // tabs go back to Home on their own (see shellTabProvider).
-    if (confirmed == true) await ref.read(sessionProvider.notifier).logout();
+    if (confirmed != true || !mounted) return;
+    setState(() => _loggingOut = true);
+    await ref.read(sessionProvider.notifier).logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: _loggingOut,
+      child: _SettingsMenuTile(
+        icon: Icons.logout_rounded,
+        iconColor: AppColors.danger,
+        title: _loggingOut ? 'Logging out…' : 'Log Out',
+        titleColor: AppColors.danger,
+        showChevron: false,
+        trailing: _loggingOut
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.2),
+              )
+            : null,
+        onTap: _confirmLogout,
+      ),
+    );
   }
 }
 
