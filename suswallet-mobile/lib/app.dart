@@ -1,16 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/api/api_client.dart';
 import 'core/api/api_exception.dart';
+import 'core/sync/connection_changes.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'models/user_profile.dart';
 import 'state/session_controller.dart';
+import 'state/sync_status_provider.dart';
 import 'state/theme_mode_provider.dart';
+import 'state/wallet_providers.dart';
 
 class SusWalletApp extends ConsumerStatefulWidget {
   const SusWalletApp({super.key, this.useGoogleFonts = true});
@@ -21,10 +26,54 @@ class SusWalletApp extends ConsumerStatefulWidget {
   ConsumerState<SusWalletApp> createState() => _SusWalletAppState();
 }
 
-class _SusWalletAppState extends ConsumerState<SusWalletApp> {
+class _SusWalletAppState extends ConsumerState<SusWalletApp>
+    with WidgetsBindingObserver {
   // Owned by this widget (not global), so tests can start the app many times.
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  late final StreamSubscription<bool> _connectionChanges;
+  Timer? _syncTimer;
+  bool _isOnline = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _connectionChanges = ref
+        .read(connectionChangesProvider)
+        .listen(_onConnectionChanged, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connectionChanges.cancel();
+    _syncTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Refreshes when the connection is back. Losing it also tries a refresh,
+  /// which fails and shows the offline banner.
+  void _onConnectionChanged(bool isOnline) {
+    final changed = isOnline != _isOnline;
+    _isOnline = isOnline;
+    if (!changed && !ref.read(syncStatusProvider).isStale) return;
+    // A new connection needs a moment before requests succeed.
+    _syncTimer?.cancel();
+    _syncTimer = Timer(const Duration(seconds: 1), _sync);
+  }
+
+  /// Also covers a server that was down while the phone stayed online.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        ref.read(syncStatusProvider).isStale) {
+      _sync();
+    }
+  }
+
+  void _sync() => unawaited(ref.read(ledgerActionsProvider).syncQuietly());
 
   /// When the student is signed out for any reason, closes every page, sheet
   /// and dialog above Login, then says why.
