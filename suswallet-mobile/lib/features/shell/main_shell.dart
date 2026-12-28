@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../state/shell_tab.dart';
+import '../../widgets/offline_banner.dart';
 import '../home/home_screen.dart';
 import '../services/services_screen.dart';
 import '../settings/about_suswallet_screen.dart';
@@ -53,9 +54,15 @@ class MainShell extends ConsumerWidget {
             ),
           ],
         ),
-        bottomNavigationBar: _BottomBar(
-          current: tab,
-          onSelect: ref.read(shellTabProvider.notifier).select,
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const OfflineBanner(),
+            _BottomBar(
+              current: tab,
+              onSelect: ref.read(shellTabProvider.notifier).select,
+            ),
+          ],
         ),
       ),
     );

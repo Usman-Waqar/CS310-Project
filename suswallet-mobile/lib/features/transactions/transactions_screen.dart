@@ -15,8 +15,7 @@ class TransactionsScreen extends ConsumerWidget {
 
   Future<void> _refresh(BuildContext context, WidgetRef ref) async {
     try {
-      ref.invalidate(transactionsListProvider);
-      await ref.read(transactionsListProvider.future);
+      await ref.read(allTransactionsProvider.notifier).refresh();
     } catch (error) {
       if (context.mounted) {
         showAppSnack(context, describeError(error), error: true);
@@ -45,8 +44,6 @@ class TransactionsScreen extends ConsumerWidget {
             ),
           ),
         ),
-        if (transactionsAsync.isLoading && transactionsAsync.hasValue)
-          const LinearProgressIndicator(minHeight: 3),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _refresh(context, ref),
@@ -85,7 +82,10 @@ class TransactionsScreen extends ConsumerWidget {
                   AppCard(
                     child: AsyncSectionMessage(
                       message: describeError(error),
-                      onRetry: () => ref.invalidate(transactionsListProvider),
+                      onRetry: () => ref
+                          .read(allTransactionsProvider.notifier)
+                          .refresh()
+                          .catchError((_) {}),
                     ),
                   ),
                 ],

@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/payment_card.dart';
 import '../../state/payment_cards_provider.dart';
 import '../../widgets/common.dart';
+import '../../widgets/offline_banner.dart';
 import 'payment_card_form_sheet.dart';
 
 /// Settings -> Saved Cards: add, edit and remove funding cards.
@@ -22,8 +23,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
 
   Future<void> _refresh() async {
     try {
-      ref.invalidate(paymentCardsProvider);
-      await ref.read(paymentCardsProvider.future);
+      await ref.read(paymentCardsProvider.notifier).refresh();
     } catch (error) {
       // The cards loaded earlier stay on screen.
       if (mounted) showAppSnack(context, describeError(error), error: true);
@@ -99,6 +99,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
               showBack: true,
             ),
           ),
+          const OfflineBanner(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
@@ -124,7 +125,10 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
               ? const AsyncSectionMessage(loading: true)
               : AsyncSectionMessage(
             message: describeError(cardsAsync.error!),
-            onRetry: () => ref.invalidate(paymentCardsProvider),
+            onRetry: () => ref
+                .read(paymentCardsProvider.notifier)
+                .refresh()
+                .catchError((_) {}),
           ),
         ),
       ];

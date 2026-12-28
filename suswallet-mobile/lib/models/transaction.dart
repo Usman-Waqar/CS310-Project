@@ -45,6 +45,24 @@ class LedgerTransaction {
   bool get isCardTap => type == typeCardTap;
   bool get isRefund => type == typeRefund;
 
+  /// Same transaction seen from another wallet: moving money to Shuttle is
+  /// `-` for the Main Wallet and `+` for Shuttle.
+  LedgerTransaction withSign(String sign) => sign == this.sign
+      ? this
+      : LedgerTransaction(
+          id: id,
+          type: type,
+          status: status,
+          amount: amount,
+          amountFormatted: Money.format(amount, sign: sign),
+          sign: sign,
+          vendorCode: vendorCode,
+          title: title,
+          subtitle: subtitle,
+          isRefunded: isRefunded,
+          createdAt: createdAt,
+        );
+
   factory LedgerTransaction.fromJson(Map<String, dynamic> json) {
     final amount = Money.parseApi(json['amount']);
     final sign = (json['sign'] ?? '').toString();

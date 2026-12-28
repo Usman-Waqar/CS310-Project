@@ -379,7 +379,10 @@ class _RecentTransactionsCard extends ConsumerWidget {
             loading: () => const AsyncSectionMessage(loading: true),
             error: (error, _) => AsyncSectionMessage(
               message: describeError(error),
-              onRetry: () => ref.invalidate(recentTransactionsProvider),
+              onRetry: () => ref
+                  .read(recentTransactionsProvider.notifier)
+                  .refresh()
+                  .catchError((_) {}),
             ),
             data: (transactions) => transactions.isEmpty
                 ? const AsyncSectionMessage(

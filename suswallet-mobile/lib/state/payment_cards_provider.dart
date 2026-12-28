@@ -1,25 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
-import '../data/suswallet_repository.dart';
+import '../core/storage/local_cache_store.dart';
 import '../models/payment_card.dart';
+import 'cached_controller.dart';
 import 'session_controller.dart';
 
 /// Saved funding cards of the signed-in student, default card first.
-final paymentCardsProvider =
-    AsyncNotifierProvider<PaymentCardsController, List<PaymentCard>>(
+final paymentCardsProvider = AsyncNotifierProvider.autoDispose<
+    PaymentCardsController, List<PaymentCard>>(
   PaymentCardsController.new,
 );
 
-class PaymentCardsController extends AsyncNotifier<List<PaymentCard>> {
-  SusWalletRepository get _repository => ref.read(repositoryProvider);
+class PaymentCardsController extends CachedController<List<PaymentCard>> {
+  @override
+  String get resource => 'payment_cards';
 
   @override
-  Future<List<PaymentCard>> build() async {
-    final userId = ref.watch(sessionUserIdProvider);
-    if (userId == null) return const [];
-    return ref.read(repositoryProvider).paymentCards();
-  }
+  List<PaymentCard> get signedOutValue => const [];
+
+  @override
+  Future<List<PaymentCard>> fetch() => repository.paymentCards();
+
+  @override
+  Future<CachedEntry<List<PaymentCard>>?> readCache(String userId) =>
+      cache.readPaymentCards(userId);
+
+  @override
+  Future<void> writeCache(
+    String userId,
+    List<PaymentCard> data,
+    DateTime loadedAt,
+  ) =>
+      cache.writePaymentCards(userId, data, loadedAt);
 
   Future<PaymentCard> addCard({
     required String nickname,
@@ -29,7 +44,7 @@ class PaymentCardsController extends AsyncNotifier<List<PaymentCard>> {
     required bool isDefault,
   }) =>
       _mutate(
-        () => _repository.createPaymentCard(
+        () => repository.createPaymentCard(
           nickname: nickname,
           brand: brand,
           lastFour: lastFour,
@@ -48,7 +63,7 @@ class PaymentCardsController extends AsyncNotifier<List<PaymentCard>> {
     required bool isDefault,
   }) =>
       _mutate(
-        () => _repository.updatePaymentCard(
+        () => repository.updatePaymentCard(
           id,
           nickname: nickname,
           brand: brand,
@@ -61,7 +76,7 @@ class PaymentCardsController extends AsyncNotifier<List<PaymentCard>> {
       );
 
   Future<void> deleteCard(String id) => _mutate(
-        () => _repository.deletePaymentCard(id),
+        () => repository.deletePaymentCard(id),
         offlineUpdate: (cards, _) =>
             cards.where((card) => card.id != id).toList(),
       );
@@ -84,18 +99,27 @@ class PaymentCardsController extends AsyncNotifier<List<PaymentCard>> {
       result = await action();
     } on ApiException catch (error) {
       // Already removed elsewhere: drop the stale card from the list.
-      if (error.errorCode == 'PAYMENT_CARD_NOT_FOUND') ref.invalidateSelf();
+      if (error.errorCode == 'PAYMENT_CARD_NOT_FOUND' && ref.mounted) {
+        unawaited(refresh().catchError((_) {}));
+      }
       rethrow;
     }
-
-    List<PaymentCard> cards;
-    try {
-      cards = await _repository.paymentCards();
-    } catch (_) {
-      cards = offlineUpdate(state.value ?? const [], result);
+    // The student may have logged out while the request was running.
+    if (userId == null ||
+        !ref.mounted ||
+        ref.read(sessionUserIdProvider) != userId) {
+      return result;
     }
-    // Skip the update if the student logged out in the meantime.
-    if (ref.read(sessionUserIdProvider) == userId) state = AsyncData(cards);
+
+    final version = beginChange();
+    try {
+      final cards = await fetch();
+      if (isCurrent(userId, version)) show(userId, cards);
+    } catch (error) {
+      if (!isCurrent(userId, version)) return result;
+      showLocalChange(userId, offlineUpdate(state.value ?? const [], result));
+      markStale(error);
+    }
     return result;
   }
 }

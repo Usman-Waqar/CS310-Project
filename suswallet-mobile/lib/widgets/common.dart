@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
 import '../models/user_profile.dart';
+import '../state/sync_status_provider.dart';
 
 /// Rounded surface card used throughout the app.
 class AppCard extends StatelessWidget {
@@ -180,7 +182,7 @@ class InfoNote extends StatelessWidget {
 
 /// Student photo, or initials when no photo has been uploaded
 /// (Home header).
-class UserAvatar extends StatelessWidget {
+class UserAvatar extends ConsumerWidget {
   const UserAvatar({
     super.key,
     required this.user,
@@ -200,7 +202,11 @@ class UserAvatar extends StatelessWidget {
   final bool showPhoto;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Flutter does not retry a photo that failed to load, so load it again once
+    // the connection is back.
+    final isStale =
+        ref.watch(syncStatusProvider.select((status) => status.isStale));
     final url = user?.resolvedAvatarUrl;
 
     final fallback = Center(
@@ -236,6 +242,7 @@ class UserAvatar extends StatelessWidget {
           ? fallback
           : Image.network(
         url,
+        key: ValueKey(isStale),
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => fallback,
       ),

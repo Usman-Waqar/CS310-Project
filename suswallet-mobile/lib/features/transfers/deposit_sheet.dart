@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -122,6 +124,10 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
     });
   }
 
+  void _reloadCards() => unawaited(
+        ref.read(paymentCardsProvider.notifier).refresh().catchError((_) {}),
+      );
+
   void _openSavedCards() => Navigator.of(context).pop(const OpenSavedCards());
 
   Future<void> _submit(String? cardId) async {
@@ -155,7 +161,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         // The card was removed elsewhere: reload the list without it.
         if (error.errorCode == 'INVALID_PAYMENT_CARD') {
           _pickedCardId = null;
-          ref.invalidate(paymentCardsProvider);
+          _reloadCards();
         }
       }
       setState(() {
@@ -220,7 +226,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
           selected: selectedCard,
           onPick: _submitting ? null : _pickCard,
           onOpenSavedCards: _submitting ? null : _openSavedCards,
-          onRetry: () => ref.invalidate(paymentCardsProvider),
+          onRetry: _reloadCards,
         ),
         const SizedBox(height: 6),
         SummaryLine(label: 'Deposit amount', value: Money.format(amount)),
