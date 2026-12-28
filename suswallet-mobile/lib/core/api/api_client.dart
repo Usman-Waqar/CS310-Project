@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/session_storage.dart';
@@ -33,6 +36,8 @@ class ApiClient {
                 baseUrl: ApiConfig.baseUrl,
                 connectTimeout: ApiConfig.connectTimeout,
                 receiveTimeout: ApiConfig.receiveTimeout,
+                // Not supported on the web for requests without a body.
+                sendTimeout: kIsWeb ? null : ApiConfig.sendTimeout,
                 headers: const {'Accept': 'application/json'},
               ),
             ) {
@@ -47,7 +52,14 @@ class ApiClient {
         },
         onError: (error, handler) {
           final reason = _sessionEndReason(error);
-          if (reason != null) onSessionRevoked?.call(reason);
+          // A late answer to the previous student's request must not log out
+          // the one who is signed in now.
+          final isCurrentSession =
+              error.requestOptions.headers['Authorization'] ==
+                  'Bearer ${_storage.token}';
+          if (reason != null && isCurrentSession) {
+            onSessionRevoked?.call(reason);
+          }
           handler.next(error);
         },
       ),
@@ -86,8 +98,22 @@ class ApiClient {
   }) =>
       _send(() => _dio.get<dynamic>(path, queryParameters: query));
 
-  Future<Map<String, dynamic>> post(String path, {Object? data}) =>
-      _send(() => _dio.post<dynamic>(path, data: data));
+  /// Gives up after [timeout] in total, if one is given.
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Object? data,
+    Duration? timeout,
+  }) async {
+    final cancelToken = CancelToken();
+    final timer = timeout == null ? null : Timer(timeout, cancelToken.cancel);
+    try {
+      return await _send(
+        () => _dio.post<dynamic>(path, data: data, cancelToken: cancelToken),
+      );
+    } finally {
+      timer?.cancel();
+    }
+  }
 
   Future<Map<String, dynamic>> put(String path, {Object? data}) =>
       _send(() => _dio.put<dynamic>(path, data: data));

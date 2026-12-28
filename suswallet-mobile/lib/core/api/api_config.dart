@@ -38,4 +38,8 @@ class ApiConfig {
 
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 20);
+  static const Duration sendTimeout = Duration(seconds: 10);
+
+  /// Logging out must not make an offline student wait.
+  static const Duration logoutTimeout = Duration(seconds: 2);
 }

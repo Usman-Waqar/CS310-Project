@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +9,20 @@ import 'package:suswallet_mobile/core/api/api_exception.dart';
 import 'package:suswallet_mobile/core/storage/session_storage.dart';
 
 import 'fake_server.dart';
+
+/// A server that accepts the connection but never answers.
+class _SilentServer implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) =>
+      Completer<ResponseBody>().future;
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   late FakeServer server;
@@ -74,5 +91,34 @@ void main() {
       'message': 'Your SUCard account is currently inactive.',
     });
     expect(revoked, isEmpty);
+  });
+
+  test('a late 401 of the previous student keeps the new session', () async {
+    final storage = SessionStorage(await SharedPreferences.getInstance());
+    server
+      ..status = 401
+      ..body = {'message': 'Unauthenticated.'};
+    final request = client.get('/wallets');
+    // The next student logs in before the answer arrives.
+    server.onRequest = () => storage.saveToken('new-token');
+
+    await expectLater(request, throwsA(isA<ApiException>()));
+    expect(revoked, isEmpty);
+  });
+
+  test('post gives up after its time limit', () async {
+    final storage = SessionStorage(await SharedPreferences.getInstance());
+    final slow = ApiClient(
+      storage,
+      dio: Dio(BaseOptions(baseUrl: 'http://test/api/v1'))
+        ..httpClientAdapter = _SilentServer(),
+    );
+
+    await expectLater(
+      slow.post('/auth/logout', timeout: const Duration(milliseconds: 50)),
+      throwsA(isA<ApiException>()
+          .having((e) => e.isNetworkError, 'network error', isTrue)
+          .having((e) => e.message, 'message', contains('too long'))),
+    );
   });
 }

@@ -33,7 +33,9 @@ class ApiException implements Exception {
     if (response == null) {
       final isTimeout = error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
-          error.type == DioExceptionType.sendTimeout;
+          error.type == DioExceptionType.sendTimeout ||
+          // Only cancelled by the time limit of ApiClient.post.
+          error.type == DioExceptionType.cancel;
 
       return ApiException(
         message: isTimeout

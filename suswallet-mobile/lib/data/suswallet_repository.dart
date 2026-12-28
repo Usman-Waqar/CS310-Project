@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
+import '../core/api/api_config.dart';
 import '../core/utils/money.dart';
 import '../models/payment_card.dart';
 import '../models/transaction.dart';
@@ -48,7 +49,7 @@ class SusWalletRepository {
       UserProfile.fromJson(_data(await _api.get('/auth/me')));
 
   Future<void> logout() async {
-    await _api.post('/auth/logout');
+    await _api.post('/auth/logout', timeout: ApiConfig.logoutTimeout);
   }
 
   Future<String> resetPassword({
