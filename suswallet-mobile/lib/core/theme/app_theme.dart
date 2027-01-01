@@ -1,26 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
 class AppTheme {
   AppTheme._();
 
-  /// [useGoogleFonts] is disabled in widget tests, which have no network.
-  static ThemeData light({bool useGoogleFonts = true}) =>
-      _build(AppPalette.light, useGoogleFonts: useGoogleFonts);
+  static ThemeData light() => _build(AppPalette.light);
 
-  static ThemeData dark({bool useGoogleFonts = true}) =>
-      _build(AppPalette.dark, useGoogleFonts: useGoogleFonts);
+  static ThemeData dark() => _build(AppPalette.dark);
 
-  static ThemeData _build(
-      AppPalette palette, {
-        required bool useGoogleFonts,
-      }) {
+  static ThemeData _build(AppPalette palette) {
     final brightness = palette.isDark ? Brightness.dark : Brightness.light;
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: 'Poppins',
       brightness: brightness,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
@@ -34,10 +28,7 @@ class AppTheme {
       extensions: [palette],
     );
 
-    final textTheme = (useGoogleFonts
-        ? GoogleFonts.poppinsTextTheme(base.textTheme)
-        : base.textTheme)
-        .apply(
+    final textTheme = base.textTheme.apply(
       bodyColor: palette.textPrimary,
       displayColor: palette.textPrimary,
     );

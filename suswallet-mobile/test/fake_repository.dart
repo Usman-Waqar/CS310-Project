@@ -399,7 +399,7 @@ Future<FakeRepository> pumpApp(
         repositoryProvider.overrideWithValue(repository),
         ...overrides,
       ],
-      child: const SusWalletApp(useGoogleFonts: false),
+      child: const SusWalletApp(),
     ),
   );
   if (settle) {

@@ -18,9 +18,7 @@ import 'state/theme_mode_provider.dart';
 import 'state/wallet_providers.dart';
 
 class SusWalletApp extends ConsumerStatefulWidget {
-  const SusWalletApp({super.key, this.useGoogleFonts = true});
-
-  final bool useGoogleFonts;
+  const SusWalletApp({super.key});
 
   @override
   ConsumerState<SusWalletApp> createState() => _SusWalletAppState();
@@ -117,8 +115,8 @@ class _SusWalletAppState extends ConsumerState<SusWalletApp>
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
-      theme: AppTheme.light(useGoogleFonts: widget.useGoogleFonts),
-      darkTheme: AppTheme.dark(useGoogleFonts: widget.useGoogleFonts),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeProvider),
       home: const SessionGate(),
     );

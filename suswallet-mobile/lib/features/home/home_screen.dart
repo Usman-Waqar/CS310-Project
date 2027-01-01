@@ -217,7 +217,7 @@ class _DepositPill extends StatelessWidget {
         disabledBackgroundColor: Colors.white.withValues(alpha: 0.35),
         disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.w600),
       ),
     );
   }

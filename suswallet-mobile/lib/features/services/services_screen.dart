@@ -180,6 +180,7 @@ class _WalletCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       shape: const StadiumBorder(),
                       textStyle: const TextStyle(
+                        fontFamily: 'Poppins',
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
