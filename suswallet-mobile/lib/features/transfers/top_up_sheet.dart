@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,6 +31,9 @@ class TopUpSheet extends ConsumerStatefulWidget {
 
   static const quickAmounts = [2500, 5000, 10000];
 
+  /// Same limit as the backend (`AllocateRequest`).
+  static const maxAmount = 5000000;
+
   @override
   ConsumerState<TopUpSheet> createState() => _TopUpSheetState();
 }
@@ -59,6 +64,10 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
       return available == 0
           ? 'Your Main Wallet is empty. Deposit funds first.'
           : 'You only have ${Money.format(available)} in your Main Wallet.';
+    }
+    if (amount > TopUpSheet.maxAmount) {
+      return 'You can top up at most '
+          '${Money.formatWhole(TopUpSheet.maxAmount)} at a time.';
     }
     return null;
   }
@@ -106,6 +115,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
     final palette = context.palette;
     final wallets = ref.watch(walletsProvider).value;
     final available = wallets?.mainBalance ?? 0;
+    final maxTopUp = math.min(available, TopUpSheet.maxAmount);
     final serviceBalance = wallets?.serviceFor(widget.vendorCode)?.balance ?? 0;
     final amount = _amount ?? 0;
     final error = _validationMessage(available);
@@ -152,11 +162,11 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
             Expanded(
               child: QuickAmountChip(
                 label: 'Max',
-                selected: _maxSelected && amount == available,
+                selected: _maxSelected && amount == maxTopUp,
                 selectedColor: style.color,
                 onTap: _submitting || available == 0
                     ? null
-                    : () => _setAmount(available, max: true),
+                    : () => _setAmount(maxTopUp, max: true),
               ),
             ),
           ],

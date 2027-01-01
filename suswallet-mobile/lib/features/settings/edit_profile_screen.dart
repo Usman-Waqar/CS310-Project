@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/media/avatar_picker.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/phone_number.dart';
 import '../../data/suswallet_repository.dart';
 import '../../state/session_controller.dart';
 import '../../widgets/common.dart';
@@ -23,7 +24,6 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   /// Same limit as the backend (`max:2048` KB).
   static const _maxAvatarBytes = 2 * 1024 * 1024;
-  static final RegExp _phonePattern = RegExp(r'^\+?[0-9\s\-()]{7,20}$');
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -60,9 +60,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   String? _validatePhone(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return null; // Phone is optional on the backend.
-    if (!_phonePattern.hasMatch(trimmed)) {
+    final phone = PhoneNumber.normalize(value);
+    if (phone.isEmpty) return null; // Phone is optional on the backend.
+    if (!PhoneNumber.isValid(phone)) {
       return 'Enter a valid phone number (e.g. +90 532 123 45 12).';
     }
     return null;
@@ -72,9 +72,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   // does not count as a change.
   String get _savedName =>
       ref.read(sessionProvider).value?.fullName.trim() ?? '';
-  String get _savedPhone => ref.read(sessionProvider).value?.phone?.trim() ?? '';
+  String get _savedPhone =>
+      PhoneNumber.normalize(ref.read(sessionProvider).value?.phone);
   String get _newName => _nameController.text.trim();
-  String get _newPhone => _phoneController.text.trim();
+  String get _newPhone => PhoneNumber.normalize(_phoneController.text);
 
   bool get _nameChanged => _newName != _savedName;
   bool get _phoneChanged => _newPhone != _savedPhone;
@@ -88,8 +89,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (_saving) return;
 
     final palette = context.palette;
-    Widget option(IconData icon, String label, _PhotoAction action,
-            {Color? color}) =>
+    Widget option(
+        IconData icon,
+        String label,
+        _PhotoAction action, {
+          Color? color,
+        }) =>
         Builder(
           builder: (sheetContext) => ListTile(
             shape: RoundedRectangleBorder(
@@ -205,12 +210,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   /// One line per change, shown in the confirmation dialog.
   List<String> _describeChanges() => [
-        if (_nameChanged) 'Full name: "$_newName"',
-        if (_phoneChanged)
-          _newPhone.isEmpty ? 'Phone: removed' : 'Phone: "$_newPhone"',
-        if (_newPhoto != null) 'Profile photo: new photo',
-        if (_removePhoto) 'Profile photo: removed',
-      ];
+    if (_nameChanged) 'Full name: "$_newName"',
+    if (_phoneChanged)
+      _newPhone.isEmpty ? 'Phone: removed' : 'Phone: "$_newPhone"',
+    if (_newPhoto != null) 'Profile photo: new photo',
+    if (_removePhoto) 'Profile photo: removed',
+  ];
 
   Future<void> _handleSave() async {
     FocusScope.of(context).unfocus();
@@ -264,7 +269,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (_nameChanged || _phoneChanged) {
         session.updateUser(await repository.updateProfile(
           fullName: _nameController.text,
-          phone: _phoneController.text,
+          phone: _newPhone,
         ));
         detailsSaved = true;
       }
@@ -288,7 +293,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         context,
         detailsSaved
             ? 'Your details were saved, but the photo was not: '
-                '${describeError(error)}'
+            '${describeError(error)}'
             : describeError(error),
         error: true,
       );
@@ -336,8 +341,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               photo: newPhoto == null
                                   ? null
                                   : MemoryImage(
-                                      Uint8List.fromList(newPhoto.bytes),
-                                    ),
+                                Uint8List.fromList(newPhoto.bytes),
+                              ),
                               showPhoto: !_removePhoto,
                             ),
                             if (_saving && _photoChanged)
