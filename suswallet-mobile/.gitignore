@@ -56,6 +56,8 @@ unlinked_spec.ds
 **/android/**/GeneratedPluginRegistrant.java
 **/android/key.properties
 *.jks
+*.apk
+*.keystore
 
 # iOS/XCode related
 **/ios/**/*.mode1v3
@@ -91,7 +93,7 @@ unlinked_spec.ds
 **/Flutter/ephemeral/
 **/Pods/
 **/macos/Flutter/GeneratedPluginRegistrant.swift
-**/macos/Flutter/ephemeral
+**/macos/Flutter/ephemeral/
 **/xcuserdata/
 
 # Windows

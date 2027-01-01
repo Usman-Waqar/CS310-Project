@@ -1,20 +1,19 @@
-// Sample payloads copied from the backend API contract
-// (BACKEND_DEVELOPMENT_GUIDE.md §8) and the demo seeder.
+// Sample payloads matching the backend API contract and the demo seeder.
 
 Map<String, dynamic> userJson({String fullName = 'Student Name'}) => {
-      'id': '01a1-demo',
-      'student_id': '00031234',
-      'su_username': 'student',
-      'email': 'student@sabanciuniv.edu',
-      'full_name': fullName,
-      'initials': 'SN',
-      'phone': '+905321234512',
-      'masked_phone': '+90 5** *** ** 12',
-      'avatar_path': null,
-      'avatar_url': null,
-      'is_active': true,
-      'sucard_status': 'Active',
-    };
+  'id': '01a1-demo',
+  'student_id': '00031234',
+  'su_username': 'student',
+  'email': 'student@sabanciuniv.edu',
+  'full_name': fullName,
+  'initials': 'SN',
+  'phone': '+905321234512',
+  'masked_phone': '+90 5** *** ** 12',
+  'avatar_path': null,
+  'avatar_url': null,
+  'is_active': true,
+  'sucard_status': 'Active',
+};
 
 Map<String, dynamic> paymentCardJson({
   String id = 'card-1',
@@ -36,14 +35,14 @@ Map<String, dynamic> paymentCardJson({
     };
 
 Map<String, dynamic> vendorJson(String code, String name, String price) => {
-      'id': 'vendor-$code',
-      'code': code,
-      'name': name,
-      'category': 'X',
-      'default_tap_price': price,
-      'default_tap_price_formatted': '',
-      'icon_name': 'store',
-    };
+  'id': 'vendor-$code',
+  'code': code,
+  'name': name,
+  'category': 'X',
+  'default_tap_price': price,
+  'default_tap_price_formatted': '',
+  'icon_name': 'store',
+};
 
 Map<String, dynamic> walletsJson({
   String main = '1250.00',
