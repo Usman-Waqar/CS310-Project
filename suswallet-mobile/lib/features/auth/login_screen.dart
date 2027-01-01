@@ -32,6 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _error = null;
@@ -51,6 +52,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _emailServerError = error.fieldError('email');
         _error = _emailServerError == null ? error.message : null;
       });
+    } catch (error) {
+      if (mounted) setState(() => _error = describeError(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

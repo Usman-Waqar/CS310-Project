@@ -43,6 +43,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     FocusScope.of(context).unfocus();
     setState(() => _serverErrors = const {});
     if (!_formKey.currentState!.validate()) return;
@@ -50,10 +51,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() => _submitting = true);
     try {
       final message = await ref.read(repositoryProvider).resetPassword(
-            email: _email.text.trim().toLowerCase(),
-            studentId: _studentId.text.trim(),
-            newPassword: _password.text,
-          );
+        email: _email.text.trim().toLowerCase(),
+        studentId: _studentId.text.trim(),
+        newPassword: _password.text,
+      );
       if (!mounted) return;
       showAppSnack(context, message);
       Navigator.of(context).pop(_email.text.trim().toLowerCase());
@@ -63,6 +64,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (error.fieldErrors.isEmpty) {
         showAppSnack(context, error.message, error: true);
       }
+    } catch (error) {
+      if (mounted) showAppSnack(context, describeError(error), error: true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -90,7 +93,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   children: [
                     const InfoNote(
                       'Enter your university email and Student ID, then choose '
-                      'a new password. You will be signed out on other devices.',
+                          'a new password. You will be signed out on other devices.',
                     ),
                     const SizedBox(height: 20),
                     const FieldLabel('University email'),
@@ -144,13 +147,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       onPressed: _submitting ? null : _submit,
                       child: _submitting
                           ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
                           : const Text('Reset password'),
                     ),
                   ],
