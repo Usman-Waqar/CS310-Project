@@ -399,7 +399,10 @@ class _ServiceSegmentedControl extends StatelessWidget {
                   onTap: onChanged == null ? null : () => onChanged!(service),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: service.code == selected.code
                           ? service.color
@@ -407,14 +410,17 @@ class _ServiceSegmentedControl extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      service.label,
-                      style: TextStyle(
-                        color: service.code == selected.code
-                            ? Colors.white
-                            : palette.textPrimary,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        service.label,
+                        style: TextStyle(
+                          color: service.code == selected.code
+                              ? Colors.white
+                              : palette.textPrimary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),

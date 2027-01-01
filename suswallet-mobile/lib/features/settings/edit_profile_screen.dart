@@ -230,6 +230,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text(
           'Save profile changes?',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
@@ -400,6 +401,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       if (photoStatus != null)
                         Text(
                           photoStatus,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 12.5,

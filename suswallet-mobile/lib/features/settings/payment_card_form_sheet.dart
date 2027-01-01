@@ -62,8 +62,9 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
   bool get _isEditing => widget.existing != null;
 
   /// The backend always keeps one default, so the only card has to be it.
-  bool get _defaultLocked =>
-      _isEditing ? widget.existingCardsCount <= 1 : widget.existingCardsCount == 0;
+  bool get _defaultLocked => _isEditing
+      ? widget.existingCardsCount <= 1
+      : widget.existingCardsCount == 0;
 
   @override
   void dispose() {
@@ -176,7 +177,10 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
               for (final brand in PaymentCard.supportedBrands)
                 ButtonSegment(
                   value: brand,
-                  label: Text(PaymentCard.labelForBrand(brand)),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(PaymentCard.labelForBrand(brand)),
+                  ),
                 ),
             ],
             selected: {_brand},
@@ -192,7 +196,11 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const FieldLabel('Last 4 digits'),
+                    const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: FieldLabel('Last 4 digits'),
+                    ),
                     TextFormField(
                       controller: _lastFour,
                       enabled: !_submitting,
@@ -218,7 +226,11 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const FieldLabel('Expiry (MM/YY)'),
+                    const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: FieldLabel('Expiry (MM/YY)'),
+                    ),
                     TextFormField(
                       controller: _expiry,
                       enabled: !_submitting,

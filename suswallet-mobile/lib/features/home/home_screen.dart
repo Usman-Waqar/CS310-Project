@@ -33,7 +33,14 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Narrow screen or large text: the SUCard status moves under the name.
+    final compact = MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(10) > 12;
     final user = ref.watch(sessionProvider).value;
+    final statusPill = StatusPill(
+      label: 'SUCard ${user?.sucardStatus ?? 'Active'}',
+      active: user?.isActive ?? true,
+    );
     final walletsAsync = ref.watch(walletsProvider);
     // Kept when a later refresh fails, so balances never disappear.
     final wallets = walletsAsync.value;
@@ -76,19 +83,24 @@ class HomeScreen extends ConsumerWidget {
                             ),
                             Text(
                               'Student ID ${user?.studentId ?? ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.85),
                                 fontSize: 14,
                               ),
                             ),
+                            if (compact) ...[
+                              const SizedBox(height: 6),
+                              statusPill,
+                            ],
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      StatusPill(
-                        label: 'SUCard ${user?.sucardStatus ?? 'Active'}',
-                        active: user?.isActive ?? true,
-                      ),
+                      if (!compact) ...[
+                        const SizedBox(width: 8),
+                        statusPill,
+                      ],
                     ],
                   ),
                   const SizedBox(height: 26),
@@ -108,27 +120,27 @@ class HomeScreen extends ConsumerWidget {
                           fit: BoxFit.scaleDown,
                           child: loading
                               ? const SizedBox(
-                                  height: 48,
-                                  width: 48,
-                                  child: Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2.5,
-                                    ),
-                                  ),
-                                )
+                            height: 48,
+                            width: 48,
+                            child: Padding(
+                              padding: EdgeInsets.all(12),
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            ),
+                          )
                               : Text(
-                                  // Never ₺0,00 when the balance is unknown.
-                                  main == null
-                                      ? '—'
-                                      : Money.format(main.balance),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                            // Never ₺0,00 when the balance is unknown.
+                            main == null
+                                ? '—'
+                                : Money.format(main.balance),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 40,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -147,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   for (final (index, style)
-                      in ServiceStyle.services.indexed) ...[
+                  in ServiceStyle.services.indexed) ...[
                     if (index > 0) const SizedBox(width: 10),
                     Expanded(
                       child: _ServiceTile(
@@ -217,7 +229,11 @@ class _DepositPill extends StatelessWidget {
         disabledBackgroundColor: Colors.white.withValues(alpha: 0.35),
         disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -248,7 +264,7 @@ class _ServiceTile extends StatelessWidget {
       button: true,
       enabled: onTopUp != null,
       label:
-          '${style.label} wallet, $balanceLabel'
+      '${style.label} wallet, $balanceLabel'
           '${onTopUp == null ? '' : '. Top up'}',
       excludeSemantics: true,
       child: Material(
@@ -265,26 +281,26 @@ class _ServiceTile extends StatelessWidget {
                   left: 0,
                   top: 0,
                   child: Container(
-                    width: 58,
-                    height: 50,
+                    width: 46,
+                    height: 42,
                     decoration: const BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.only(
                         bottomRight: Radius.circular(48),
                       ),
                     ),
-                    padding: const EdgeInsets.only(left: 12, top: 10),
+                    padding: const EdgeInsets.only(left: 9, top: 7),
                     alignment: Alignment.topLeft,
-                    child: Icon(style.icon, color: style.color, size: 26),
+                    child: Icon(style.icon, color: style.color, size: 22),
                   ),
                 ),
                 if (onTopUp != null)
                   Positioned(
-                    right: 10,
-                    top: 10,
+                    right: 8,
+                    top: 8,
                     child: Container(
-                      width: 30,
-                      height: 30,
+                      width: 26,
+                      height: 26,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.3),
                         shape: BoxShape.circle,
@@ -292,7 +308,7 @@ class _ServiceTile extends StatelessWidget {
                       child: const Icon(
                         Icons.add,
                         color: Colors.white,
-                        size: 20,
+                        size: 17,
                       ),
                     ),
                   ),
@@ -303,12 +319,15 @@ class _ServiceTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        style.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          style.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       FittedBox(
@@ -386,14 +405,14 @@ class _RecentTransactionsCard extends ConsumerWidget {
             ),
             data: (transactions) => transactions.isEmpty
                 ? const AsyncSectionMessage(
-                    message: 'No transactions yet. Deposit to get started.',
-                  )
+              message: 'No transactions yet. Deposit to get started.',
+            )
                 : Column(
-                    children: [
-                      for (final tx in transactions)
-                        RecentTransactionTile(transaction: tx),
-                    ],
-                  ),
+              children: [
+                for (final tx in transactions)
+                  RecentTransactionTile(transaction: tx),
+              ],
+            ),
           ),
         ],
       ),

@@ -212,13 +212,17 @@ class QuickAmountChip extends StatelessWidget {
           onTap: onTap,
           child: Container(
             height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : palette.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : palette.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),

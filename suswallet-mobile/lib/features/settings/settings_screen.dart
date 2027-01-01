@@ -169,10 +169,10 @@ class _LogOutTileState extends ConsumerState<_LogOutTile> {
         showChevron: false,
         trailing: _loggingOut
             ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
-              )
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2.2),
+        )
             : null,
         onTap: _confirmLogout,
       ),
@@ -231,6 +231,8 @@ class _SettingsHeader extends StatelessWidget {
                   ),
                   child: Text(
                     'Student ID ${user?.studentId ?? '—'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12.5,
