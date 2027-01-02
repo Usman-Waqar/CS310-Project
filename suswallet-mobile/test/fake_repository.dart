@@ -30,9 +30,13 @@ class FakeRepository implements SusWalletRepository {
   /// Card id sent with each deposit (`null` when no card was chosen).
   final depositCardIds = <String?>[];
   final depositKeys = <String>[];
+  final allocationKeys = <String>[];
 
   /// Thrown by the next [deposit] only.
   ApiException? nextDepositError;
+
+  /// Thrown by the next [allocate] only.
+  ApiException? nextAllocationError;
 
   /// Thrown by [paymentCards] until it is set back to `null`.
   ApiException? paymentCardsError;
@@ -299,6 +303,11 @@ class FakeRepository implements SusWalletRepository {
     required int amount,
     required String idempotencyKey,
   }) async {
+    allocationKeys.add(idempotencyKey);
+    if (nextAllocationError case final error?) {
+      nextAllocationError = null;
+      throw error;
+    }
     allocations.add((vendorCode, amount));
     mainBalance -= amount;
     return LedgerResult.fromJson({
@@ -375,16 +384,19 @@ class FakeRepository implements SusWalletRepository {
 
 /// Starts the whole app on a phone-sized screen with a [FakeRepository].
 /// Pass `prefs: {'suswallet.auth_token': 'saved-token'}` to start signed in.
-/// Use `settle: false` when something is meant to still be loading.
+/// Use `settle: false` when something is meant to still be loading, and
+/// [physicalSize] with [devicePixelRatio] for another screen size.
 Future<FakeRepository> pumpApp(
     WidgetTester tester, {
       Map<String, Object> prefs = const {},
       FakeRepository? repository,
       List<Override> overrides = const [],
       bool settle = true,
+      Size physicalSize = const Size(1170, 2532),
+      double devicePixelRatio = 3,
     }) async {
-  tester.view.physicalSize = const Size(1170, 2532);
-  tester.view.devicePixelRatio = 3;
+  tester.view.physicalSize = physicalSize;
+  tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
 
   SharedPreferences.setMockInitialValues(prefs);

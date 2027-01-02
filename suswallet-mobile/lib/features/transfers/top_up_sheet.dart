@@ -82,7 +82,7 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
 
   Future<void> _submit() async {
     final amount = _amount!;
-    if (_keyAmount != amount) {
+    if (_idempotencyKey == null || _keyAmount != amount) {
       _idempotencyKey = LedgerActions.newIdempotencyKey();
       _keyAmount = amount;
     }
@@ -103,6 +103,11 @@ class _TopUpSheetState extends ConsumerState<TopUpSheet> {
       );
     } catch (error) {
       if (!mounted) return;
+      if (error is ApiException) {
+        // A rejected request (4xx) is final, so the next try gets a new key.
+        final status = error.statusCode ?? 0;
+        if (status >= 400 && status < 500) _idempotencyKey = null;
+      }
       setState(() {
         _submitting = false;
         _serverError = describeError(error);
