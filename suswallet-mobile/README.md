@@ -1,136 +1,137 @@
-# SUSwallet
+# SUSWallet Mobile (Flutter)
 
-### Team Members
-| Name | Student ID |
-| :--- | :--- |
-| **Muhammad Usman Waqar Khan** | 33738 |
-| **Mekan Cherkezov** | 33623 |
-| **Tunar Karimov** | 35008 |
+> **Version:** `v1.0` (Complete) · Flutter client for the SUSWallet Laravel API ([`../suswallet-backend/`](../suswallet-backend/README.md)). See the root [README.md](../README.md) for the full project overview.
 
-## App Overview
+## Requirements
 
-**SUSWallet** is a cross-platform mobile application built with Flutter that provides university students and staff with a single
-digital platform to deposit funds, allocate them to their physical Student ID card (SUCard), and track card-tap payments across the
-three main campus services – printing, shuttle transportation, and cafeteria dining.
+- **Flutter 3.47.6** (stable channel, **Dart 3.13.5**). Check with `flutter --version`.
+- Android SDK with **NDK 28.2.13676358**
+  (Android Studio → Settings → Languages & Frameworks → Android SDK → SDK Tools → NDK (Side by side)).
+- Local Laravel backend running on port `8000` (PHP 8.4.1+ and Composer — see [`../suswallet-backend/README.md`](../suswallet-backend/README.md)).
 
-Campus members previously relied on the third-party application SoliClub to deposit money into their SUCard and distribute it
-across campus services. With SoliClub discontinuing its service, students no longer have access to a unified mobile platform to
-manage their balance for daily campus transactions. Because campus printing, shuttle transportation, and cafeteria dining
-operations are each managed by separate vendors with independent and unrelated financial accounts, funds allocated to one
-service (e.g., 100 TL allocated to printing) cannot be spent or redistributed to another service (e.g., shuttles) and must be isolated in dedicated vendor sub-wallets prior to vendor settlement.
+## Screens & API Mapping
 
-The app is intended for undergraduate and graduate students, faculty members, and administrative staff who use their SUCard to
-pay for campus shuttles, printing stations, and cafeteria dining. In addition, it allows campus vendors to receive and settle service
-payments.
+| Screen / Sheet | Location | Backend Endpoints |
+| :--- | :--- | :--- |
+| Login, Forgot password | `features/auth/` | `POST /auth/login`, `POST /auth/forgot-password` |
+| Home (balances, service tiles, recent activity) | `features/home/` | `GET /auth/me`, `GET /wallets`, `GET /transactions?wallet=ALL&limit=3` |
+| Home → Simulation tools (card tap, refund last tap) | `features/home/` | `POST /transactions/tap`, `POST /transactions/refund-last-tap` |
+| Deposit sheet (saved-card picker), Top up sheet (≤ ₺50.000) | `features/transfers/` | `GET /payment-cards`, `POST /transactions/deposit`, `POST /transactions/allocate` |
+| Services (Main + Shuttle, Cafeteria, Printing wallets) | `features/services/` | `GET /wallets` |
+| Transactions (read-only history, 5 wallet filters, monthly summary) | `features/transactions/` | `GET /transactions?wallet=ALL` *(filtered on-device across all 5 views)* |
+| Settings → Saved Cards (add, edit, remove, default card) | `features/settings/` | `GET`, `POST`, `PATCH`, `DELETE /payment-cards` |
+| Settings (Dark Mode switch), Profile, SUCard & Security, Change password, Terms, About, Log out | `features/settings/` | `PUT /auth/password`, `POST /auth/logout` |
+| Edit profile (name, validated phone, staged gallery/camera photo ≤ 2 MB) | `features/settings/` | `PATCH /profile`, `POST /profile` (multipart upload) |
 
-Users log in with their university credentials, load funds into the unallocated Main Wallet, transfer specific amounts into
-dedicated SUCard Service Sub-Wallets (Printing, Shuttle, and Cafeteria), view their SUCard status, simulate card taps and refunds,
-and track their transaction history.
+Every data screen handles loading, empty, and error states cleanly, keeps previously loaded data visible during failed refreshes, and supports pull-to-refresh on Home, Services, Transactions, and Saved Cards.
 
-## What the app does (Step 5)
+## Architecture, Persistence & Offline Caching
 
-- **Login and session:** university accounts log in with their `@sabanciuniv.edu` email. The session is kept after the app is closed, and expired sessions or inactive accounts return to the Login screen with a message.
-- **Wallets:** live balances for the Main Wallet and the Shuttle, Cafeteria and Printing wallets.
-- **Deposit and top up:** deposit into the Main Wallet from a saved card (or a simulated bank card), then move money into a service wallet (up to ₺50.000 per top up).
-- **Saved Cards:** add, edit, remove and choose a default funding card (Settings → Saved Cards). Only the nickname, network, last four digits and expiry are stored.
-- **Transactions:** full, read-only history with wallet filters and a monthly summary.
-- **Simulation tools:** simulate a SUCard tap at a campus vendor and refund the last tap.
-- **Profile:** edit name and phone, upload or remove a profile photo (gallery or camera), change password. Name, phone and photo changes are saved together with **Save changes**.
-- **Dark Mode & saved UI state:** Dark Mode, the last selected bottom tab, and the last transaction filter are saved on the device and restored when the app is reopened.
-- **Offline caching:** previously loaded wallets, transactions (all five filters), and saved cards stay visible offline with an offline banner and last-updated time, and refresh automatically when the connection returns.
-
-## Tech stack
-
-| Part | Technology |
-| :--- | :--- |
-| Mobile app (`suswallet-mobile/`) | Flutter **3.47.6** (Dart **3.13.5**), `flutter_riverpod` for shared state, `dio` for the REST API, `shared_preferences` for session and UI preferences, `sqflite` for offline data caching, `connectivity_plus` to refresh when the connection returns, `image_picker` for the profile photo |
-| Backend API (`suswallet-backend/`) | Laravel 13 REST API with Laravel Sanctum login tokens, SQLite database by default |
-
-## Offline use and saved data
-
-- **`shared_preferences`:** stores the login token, last profile, Dark Mode choice, last selected tab, and last transaction filter.
-- **SQLite (`sqflite`):** caches wallets, recent transactions, filtered transaction lists with monthly summaries, saved cards (nickname, network, last four digits, expiry), and last-updated timestamps.
-- **Security & user separation:** passwords and full card numbers are never stored locally. Cached data is scoped per user ID and cleared on logout or session end, and corrupted local data is safely ignored.
-- **Stale-data indicator & refresh:** an **Offline** banner displays the last update time and a **Refresh** button. Data refreshes automatically when connectivity returns, when the app resumes after an outage, or after any deposit, top up, tap, refund, or card update.
-
-## Running the project locally
-
-You need **PHP 8.4.1 or newer** (with the `bcmath`, `pdo_sqlite` and `fileinfo` extensions), **Composer**, **Flutter 3.47.6** and an Android emulator (or iOS simulator).
-
-### 1. Start the backend
-
-From `suswallet-backend/`:
-
-```powershell
-composer install
-copy .env.example .env          # macOS/Linux: cp .env.example .env
-php artisan key:generate
-php artisan storage:link
+```text
+Screens & Sheets (features/, widgets/)
+    → Riverpod Controllers (state/: CachedController, SyncStatusController, SessionController)
+    → SusWalletRepository (data/) + ApiClient (core/api/, Dio + Bearer token)
+    → Local Storage (core/storage/: SqfliteCacheStore + SharedPreferences)
+    → Laravel 13 API (/api/v1)
 ```
 
-Open `suswallet-backend/.env` and set `SEED_DEMO_PASSWORD` to the test password given in the Step 5 PDF. Then create the database and start the server:
+- **Models (`lib/models/`):** `UserProfile`, `Wallet`, `Vendor`, `WalletBundle`, `LedgerTransaction`, `LedgerResult`, `MonthlySummary`, `TransactionListData`, `PaymentCard`. All `fromJson` factories handle missing or `null` fields safely.
+- **SQLite Cache (`lib/core/storage/sqflite_cache_store.dart`):** Persists `wallets`, `recent_transactions` (`RECENT`), canonical `all_transactions` (`ALL`) paired with `monthly_summary`, `payment_cards`, and per-resource `updated_at` timestamps in `suswallet_cache.db` (scoped by `user_id`). Transactions filter views (`All`, `Main`, `Shuttle`, `Cafeteria`, `Printing`) and context-aware `ALLOCATION` signs are derived on-device from the canonical `ALL` cache, allowing instant offline filter switching with zero cross-tab staleness. Corrupted rows or database files recover automatically without crashing.
+- **Preferences (`lib/core/storage/`):** `SharedPreferences` stores the Sanctum bearer token, last `UserProfile` snapshot, Dark Mode choice (`suswallet.theme_mode`), last selected bottom tab (`ShellTab`), and last selected transaction filter (`TransactionFilterOption`). Passwords and full card numbers are never stored locally.
+- **Offline Banner & Auto-Sync (`lib/widgets/offline_banner.dart`, `lib/core/sync/`):** `CachedController` serves cached data immediately on startup and refreshes silently in the background. When offline, a docked **Offline** banner displays the last-updated timestamp and a **Refresh** action. Data refreshes automatically when connectivity returns (`connectivity_plus`), when the app resumes from background, or via write-through updates after deposits, top ups, taps, refunds, and card/profile mutations.
+- **Session Isolation & Timeouts:** `ApiClient` configures connect/receive/send timeouts and a `CancelToken`-backed 2-second logout timeout so offline sign-out never hangs. Logout, `401`, `403 ACCOUNT_INACTIVE`, and account switches wipe all local caches and saved UI state and discard late in-flight responses from prior sessions.
+- **Exact Money & Bundled Typography:** Money uses integer kuruş (`Money`) with UUIDv4 `idempotency_key` protection on all financial mutations. Five **Poppins** `.ttf` weights are bundled locally under `assets/fonts/` for guaranteed offline typography.
 
-```powershell
-if (-not (Test-Path database/database.sqlite)) { New-Item -ItemType File -Path database/database.sqlite }   # macOS/Linux: touch database/database.sqlite
-php artisan migrate:fresh --seed --no-interaction
-php artisan serve
+## Project Structure
+
+```text
+lib/
+├── main.dart, app.dart        # ProviderScope, SQLite init, session gate, reconnect/resume sync
+├── core/
+│   ├── api/                   # Dio ApiClient (Bearer token, timeouts), ApiConfig, ApiException
+│   ├── media/                 # Profile photo picker (image_picker)
+│   ├── storage/               # SqfliteCacheStore, LocalCacheStore, SessionStorage, ThemeStorage, UiStateStorage
+│   ├── sync/                  # connectivity_plus online-change stream
+│   ├── theme/                 # Light/dark AppPalette, bundled Poppins theme, service styles
+│   └── utils/                 # Integer-kuruş Money helpers, DateLabels, PhoneNumber validator
+├── models/                    # Typed JSON models with null-safe defaults
+├── data/                      # SusWalletRepository (typed /api/v1 methods)
+├── state/                     # Riverpod providers (CachedController, SyncStatus, Session, Wallets, Transactions, Cards)
+├── widgets/                   # Shared cards, headers, form fields, docked OfflineBanner
+└── features/                  # auth, shell, home, services, transfers, transactions, settings
+assets/
+├── fonts/                     # Bundled Poppins Regular/Medium/SemiBold/Bold/ExtraBold + OFL.txt
+├── icon/                      # SUSWallet app launcher & adaptive foreground source icons
+└── images/                    # Local assets (sucard_badge.png)
 ```
 
-The API is now at `http://127.0.0.1:8000/api/v1`. Keep this terminal open.
+## Running Locally
 
-> The test account email and password are in the Step 5 PDF, not in this public repository.
-
-### 2. Run the app
-
-From `suswallet-mobile/`, with an emulator running:
+Start the Laravel backend first on port `8000` (see [`../README.md`](../README.md)). Then, with an Android emulator or iOS simulator running:
 
 ```powershell
+cd suswallet-mobile
 flutter pub get
 flutter run
 ```
 
-The app finds the backend automatically: `http://10.0.2.2:8000` on the Android emulator, `http://127.0.0.1:8000` on the iOS simulator. For a physical phone on the same Wi-Fi, see `suswallet-mobile/README.md`.
+> Demo account credentials are provided in `CS310_Group22_Step5.pdf` and are intentionally excluded from this public repository.
 
-### 3. Build the release APK
+The API base URL is selected automatically:
+- **Android emulator:** `http://10.0.2.2:8000/api/v1`
+- **iOS simulator / desktop:** `http://127.0.0.1:8000/api/v1`
+- **Physical phone on the same Wi-Fi:** Start the backend with `php artisan serve --host=0.0.0.0 --port=8000`, then run:
 
-From `suswallet-mobile/`:
+  ```powershell
+  flutter run --dart-define=API_BASE_URL=http://<YOUR_PC_LAN_IP>:8000/api/v1
+  ```
+
+## Building the Release APK
+
+The release app talks to the local backend over plain HTTP, like the debug app. Requests and profile photos go through Dart's own HTTP client, so no extra Android network setting is needed. The APK is signed with the debug key, which is enough for installing it directly.
 
 ```powershell
+# Default Android emulator release APK (connects to http://10.0.2.2:8000/api/v1)
 flutter build apk --release
+
+# Physical Android device on the same Wi-Fi network
+flutter build apk --release --dart-define=API_BASE_URL=http://<YOUR_PC_LAN_IP>:8000/api/v1
 ```
 
-This APK connects to `http://10.0.2.2:8000`, so it works on an **Android emulator** with the backend running on the same computer. For a physical phone on the same Wi-Fi, start the backend with `php artisan serve --host=0.0.0.0 --port=8000` and build with:
+The output APK is generated at `build/app/outputs/flutter-apk/app-release.apk` (gitignored — never commit APKs or signing keys). To regenerate Android launcher icons after changing `assets/icon/`, run `dart run flutter_launcher_icons`.
+
+## Automated Tests
 
 ```powershell
-flutter build apk --release --dart-define=API_BASE_URL=http://<PC_IP>:8000/api/v1
-```
-
-## Tests
-
-```powershell
-# Backend (uses an in-memory SQLite database)
-cd suswallet-backend
-php artisan test --compact
-
-# Mobile (no backend needed)
-cd ../suswallet-mobile
 flutter analyze
 flutter test
 ```
 
-## Known bugs and limitations
+All **17 test files** run 100% offline using in-memory fakes and `sqflite_common_ffi` (no running backend required):
 
-- Offline, the app only shows saved data. Deposits, top ups, card taps, and card or profile changes need a connection.
-- The first login needs a connection.
-- After an offline restart, the profile photo shows as initials until the connection returns.
-- Payments and card taps are simulated.
-- Lost cards cannot be blocked or frozen from inside the app.
+| Test File | Scope | Covers |
+| :--- | :---: | :--- |
+| `test/money_test.dart` | Unit | Turkish Lira formatting, signs, parsing, and input conversions (`₺1.250,00`) |
+| `test/models_test.dart` | Unit | JSON round trips, avatar URL resolution, and missing/`null` field safety |
+| `test/repository_test.dart` | Unit | Endpoint paths, headers, payloads, `422` field errors, and multipart avatar upload |
+| `test/api_client_test.dart` | Unit | `401` / `403 ACCOUNT_INACTIVE` session revocation, stale-token guards, and `CancelToken` timeout |
+| `test/persistence_storage_test.dart` | Unit | `SqfliteCacheStore` (`sqflite_common_ffi`) & `InMemoryCacheStore`, corrupt DB/row recovery, `UiStateStorage`/`ThemeStorage`/`SessionStorage`, multi-user isolation |
+| `test/phone_number_test.dart` | Unit + Widget | Phone normalization & validation parity with backend + `EditProfileScreen` rejection |
+| `test/saved_cards_test.dart` | Unit + Widget | `PaymentCardsController`, `ExpiryInputFormatter`, Saved Cards CRUD UI, Deposit card picker & 4xx key rotation |
+| `test/offline_caching_test.dart` | Unit + Widget | On-device transaction filter parity, offline cold start across all screens/filters, `OfflineBanner`, write-through persistence, reconnect/resume auto-sync, multi-user isolation, fast offline logout |
+| `test/app_flow_test.dart` | Widget | End-to-end Login → Home → Deposit, Services → Top up, Transactions, Edit Profile, Simulation tools |
+| `test/auth_forms_test.dart` | Widget | Repeated submit protection and unexpected error display on auth forms |
+| `test/dark_mode_test.dart` | Widget | Dark Mode toggle persistence and startup restoration |
+| `test/home_services_states_test.dart` | Widget | Loading, empty, error, pull-to-refresh states, and default simulation fare sync |
+| `test/profile_photo_test.dart` | Widget | Staged gallery/camera photo pick, 2 MB limit, confirmation diff, and partial-failure retry |
+| `test/session_end_test.dart` | Widget | Expired `401`, inactive `403`, and Log Out navigation reset & state clearing |
+| `test/small_screen_test.dart` | Widget | `320×568` small-screen & `1.5×` text-scale rendering across Home, SUCard & Security, and Card Form |
+| `test/top_up_limit_test.dart` | Widget | `₺50.000` top-up cap, `Max` chip behavior, and network-retry vs 4xx idempotency-key handling |
+| `test/ui_state_restore_test.dart` | Widget | Last selected bottom tab and transaction filter persistence & reset on session end |
 
-## Troubleshooting
+## Known Limitations
 
-- **`composer install` says your PHP version is too old:** the locked packages need PHP 8.4.1 or newer. Check with `php -v`.
-- **`php artisan serve` fails on port 8000:** run `php artisan serve --port=8001` and start the app with `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8001/api/v1`.
-- **The app shows "Can't reach the SUSWallet server":** make sure `php artisan serve` is still running, then press **Retry** or pull down to refresh.
-- **Seeding fails with `SEED_DEMO_PASSWORD must be set`:** set it in `suswallet-backend/.env` as described above.
-- **A new profile photo doesn't appear:** run `php artisan storage:link` in `suswallet-backend/` so uploaded photos are served.
-- **The emulator's gallery is empty:** use **Take a photo**, or drag an image file onto the emulator window first.
+- **Read-only offline mode:** Cached balances, transactions, and saved cards remain viewable offline, while financial mutations and card/profile edits require connectivity.
+- **First login requires connectivity:** Initial sign-in must reach the Laravel API before local caching is populated.
+- **Offline profile avatars:** After a cold offline restart, profile avatars fall back to user initials until connectivity returns.
+- **Simulated payments:** Bank deposits, funding cards, and SUCard taps are simulated; physical NFC linking and in-app card freeze are outside v1.0 scope.
