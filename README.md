@@ -101,7 +101,7 @@ flutter build apk --release --dart-define=API_BASE_URL=http://<YOUR_PC_LAN_IP>:8
 ## Automated Tests
 
 ```powershell
-# Backend — 121 tests across 4 PHPUnit suites (SQLite :memory:)
+# Backend — 122 tests across 4 PHPUnit suites (SQLite :memory:)
 cd suswallet-backend
 php vendor/bin/pint --test --format agent
 php artisan test --compact

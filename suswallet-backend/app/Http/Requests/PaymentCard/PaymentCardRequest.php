@@ -3,6 +3,7 @@
 namespace App\Http\Requests\PaymentCard;
 
 use App\Enums\CardBrand;
+use App\Rules\CardNotExpired;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -49,7 +50,7 @@ abstract class PaymentCardRequest extends FormRequest
             'nickname' => [...$prefix, 'required', 'string', 'min:2', 'max:60'],
             'brand' => [...$prefix, 'required', 'string', Rule::enum(CardBrand::class)],
             'last_four' => [...$prefix, 'required', 'string', 'digits:4'],
-            'expiry' => [...$prefix, 'required', 'string', 'regex:/^(0[1-9]|1[0-2])\/\d{2}$/'],
+            'expiry' => [...$prefix, 'required', 'string', 'regex:/^(0[1-9]|1[0-2])\/\d{2}$/', new CardNotExpired],
             'is_default' => ['sometimes', 'boolean'],
         ];
     }

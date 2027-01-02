@@ -85,7 +85,7 @@ All protected routes require a valid Sanctum Bearer token (`auth:sanctum`) and a
 php vendor/bin/pint --test --format agent
 php vendor/bin/pint --format agent
 
-# Run all 4 PHPUnit suites (121 tests on SQLite :memory:)
+# Run all 4 PHPUnit suites (122 tests on SQLite :memory:)
 php artisan test --compact
 ```
 

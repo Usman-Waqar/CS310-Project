@@ -882,6 +882,43 @@ class SusWalletApiTest extends TestCase
         $this->assertSame(1, $countWalletSelects($userProvisionQueries));
     }
 
+    public function test_expired_payment_cards_are_rejected_after_their_expiry_month(): void
+    {
+        Sanctum::actingAs($this->student);
+
+        $card = [
+            'nickname' => 'Campus Visa',
+            'brand' => 'VISA',
+            'last_four' => '4242',
+        ];
+
+        $this->travelTo('2027-01-31 23:59:59');
+
+        $this->postJson('/api/v1/payment-cards', [...$card, 'expiry' => '12/26'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.expiry.0', 'This card has expired.');
+
+        // A card still works during its expiry month
+        $cardId = $this->postJson('/api/v1/payment-cards', [...$card, 'expiry' => '01/27'])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->travelTo('2027-02-01 00:00:00');
+
+        $this->patchJson('/api/v1/payment-cards/'.$cardId, ['expiry' => '01/27'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.expiry.0', 'This card has expired.');
+
+        // Changing other fields of an expired card stays possible
+        $this->patchJson('/api/v1/payment-cards/'.$cardId, ['nickname' => 'Old Visa'])
+            ->assertOk()
+            ->assertJsonPath('data.nickname', 'Old Visa');
+
+        $this->patchJson('/api/v1/payment-cards/'.$cardId, ['expiry' => '02/27'])
+            ->assertOk()
+            ->assertJsonPath('data.expiry', '02/27');
+    }
+
     public function test_student_can_crud_payment_cards_with_default_promotion_and_ownership_isolation(): void
     {
         $otherStudent = User::factory()->create();
