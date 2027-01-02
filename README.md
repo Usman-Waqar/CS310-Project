@@ -106,7 +106,7 @@ cd suswallet-backend
 php vendor/bin/pint --test --format agent
 php artisan test --compact
 
-# Mobile — 17 offline unit & widget test files (no live backend required)
+# Mobile — 18 offline unit & widget test files (no live backend required)
 cd ../suswallet-mobile
 flutter analyze
 flutter test

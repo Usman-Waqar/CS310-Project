@@ -107,7 +107,7 @@ flutter analyze
 flutter test
 ```
 
-All **17 test files** run 100% offline using in-memory fakes and `sqflite_common_ffi` (no running backend required):
+All **18 test files** run 100% offline using in-memory fakes and `sqflite_common_ffi` (no running backend required):
 
 | Test File | Scope | Covers |
 | :--- | :---: | :--- |
@@ -121,6 +121,7 @@ All **17 test files** run 100% offline using in-memory fakes and `sqflite_common
 | `test/offline_caching_test.dart` | Unit + Widget | On-device transaction filter parity, offline cold start across all screens/filters, `OfflineBanner`, write-through persistence, reconnect/resume auto-sync, multi-user isolation, fast offline logout |
 | `test/app_flow_test.dart` | Widget | End-to-end Login → Home → Deposit, Services → Top up, Transactions, Edit Profile, Simulation tools |
 | `test/auth_forms_test.dart` | Widget | Repeated submit protection and unexpected error display on auth forms |
+| `test/change_password_test.dart` | Widget | Change password mismatch validation, confirmation dialog, submission, and error handling |
 | `test/dark_mode_test.dart` | Widget | Dark Mode toggle persistence and startup restoration |
 | `test/home_services_states_test.dart` | Widget | Loading, empty, error, pull-to-refresh states, and default simulation fare sync |
 | `test/profile_photo_test.dart` | Widget | Staged gallery/camera photo pick, 2 MB limit, confirmation diff, and partial-failure retry |
