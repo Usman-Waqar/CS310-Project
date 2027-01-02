@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "suswallet/backend",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "SUSWallet REST API — campus multi-service digital wallet built with Laravel 13 and Sanctum.",
+    "keywords": ["laravel", "sanctum", "api", "suswallet", "wallet"],
     "license": "MIT",
     "require": {
         "php": "^8.3",

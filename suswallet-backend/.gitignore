@@ -28,5 +28,7 @@ Thumbs.db
 
 
 /database/*.sqlite*
+/.agents
+/boost.json
 AGENTS.md
 /docs
