@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:suswallet_mobile/core/api/api_exception.dart';
+import 'package:suswallet_mobile/core/utils/card_expiry.dart';
 import 'package:suswallet_mobile/data/suswallet_repository.dart';
 import 'package:suswallet_mobile/features/settings/payment_card_form_sheet.dart';
 import 'package:suswallet_mobile/features/settings/saved_cards_screen.dart';
@@ -110,6 +111,27 @@ void main() {
         repository.cards.singleWhere((card) => card.isDefault).id,
         'card-campus',
       );
+    });
+
+    testWidgets('does not accept a card that has already expired',
+        (tester) async {
+      final repository = await pumpApp(tester, prefs: _signedIn);
+      await _openSavedCards(tester);
+      await tester.tap(find.text('Add funding card'));
+      await tester.pumpAndSettle();
+
+      await _fillForm(
+        tester,
+        nickname: 'Old Card',
+        lastFour: '9911',
+        expiry: '0120',
+      );
+      await tester.tap(find.text('Add card'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This card has expired.'), findsOneWidget);
+      expect(find.byType(PaymentCardFormSheet), findsOneWidget);
+      expect(repository.cards, hasLength(2));
     });
 
     testWidgets('edits a card and makes it the default', (tester) async {
@@ -378,6 +400,16 @@ void main() {
       addTearDown(container.dispose);
       expect(await container.read(paymentCardsProvider.future), isEmpty);
     });
+  });
+
+  test('a card is valid until the end of its expiry month', () {
+    final january = DateTime(2027, 1, 31, 23, 59);
+    expect(CardExpiry.isExpired('12/26', now: january), isTrue);
+    expect(CardExpiry.isExpired('01/27', now: january), isFalse);
+    expect(CardExpiry.isExpired('02/27', now: january), isFalse);
+    expect(CardExpiry.isExpired('01/27', now: DateTime(2027, 2)), isTrue);
+    expect(CardExpiry.isExpired('12/27', now: DateTime(2027, 12, 31)), isFalse);
+    expect(CardExpiry.isExpired('12/27', now: DateTime(2028)), isTrue);
   });
 
   test('expiry is formatted as MM/YY while typing and deleting', () {

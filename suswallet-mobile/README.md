@@ -53,7 +53,7 @@ lib/
 │   ├── storage/               # SqfliteCacheStore, LocalCacheStore, SessionStorage, ThemeStorage, UiStateStorage
 │   ├── sync/                  # connectivity_plus online-change stream
 │   ├── theme/                 # Light/dark AppPalette, bundled Poppins theme, service styles
-│   └── utils/                 # Integer-kuruş Money helpers, DateLabels, PhoneNumber validator
+│   └── utils/                 # Integer-kuruş Money helpers, DateLabels, PhoneNumber and CardExpiry validators
 ├── models/                    # Typed JSON models with null-safe defaults
 ├── data/                      # SusWalletRepository (typed /api/v1 methods)
 ├── state/                     # Riverpod providers (CachedController, SyncStatus, Session, Wallets, Transactions, Cards)

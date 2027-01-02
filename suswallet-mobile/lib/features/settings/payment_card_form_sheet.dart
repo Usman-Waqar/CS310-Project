@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/card_expiry.dart';
 import '../../models/payment_card.dart';
 import '../../state/payment_cards_provider.dart';
 import '../../widgets/form_fields.dart';
@@ -41,8 +42,6 @@ class PaymentCardFormSheet extends ConsumerStatefulWidget {
 }
 
 class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
-  static final _expiryPattern = RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$');
-
   /// API fields that have their own input to show an error under.
   static const _inputFields = {'nickname', 'last_four', 'expiry'};
 
@@ -85,8 +84,12 @@ class _PaymentCardFormSheetState extends ConsumerState<PaymentCardFormSheet> {
   String? _validateLastFour(String? value) =>
       (value?.length ?? 0) == 4 ? null : 'Enter 4 digits.';
 
-  String? _validateExpiry(String? value) =>
-      _expiryPattern.hasMatch(value ?? '') ? null : 'Use MM/YY, e.g. 08/28.';
+  String? _validateExpiry(String? value) {
+    final expiry = value ?? '';
+    if (!CardExpiry.isValid(expiry)) return 'Use MM/YY, e.g. 08/28.';
+    if (CardExpiry.isExpired(expiry)) return 'This card has expired.';
+    return null;
+  }
 
   void _clearServerErrors([String? _]) {
     if (_fieldError == null && _generalError == null) return;
