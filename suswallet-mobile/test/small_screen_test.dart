@@ -19,21 +19,22 @@ Future<void> loadPoppins() async {
 
 /// Starts the app signed in on a 320x568 screen with 1.5x text.
 Future<void> pumpSmall(WidgetTester tester, {FakeRepository? repository}) async {
-  tester.view.physicalSize = const Size(320, 568);
-  tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-  addTearDown(() {
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
-  });
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
   await pumpApp(
     tester,
     prefs: const {'suswallet.auth_token': 'saved-token'},
     repository: repository,
+    physicalSize: const Size(320, 568),
+    devicePixelRatio: 1,
   );
   await tester.pumpAndSettle();
+
+  expect(
+    MediaQuery.sizeOf(tester.element(find.byType(Scaffold).first)),
+    const Size(320, 568),
+  );
 }
 
 void main() {
